@@ -1,0 +1,15 @@
+# ===== Расчётный пайплайн (calculations/) =====
+pandas>=2.0
+numpy>=1.26
+openpyxl>=3.1
+
+# ===== Парсеры (parsers/) — только для воспроизведения исходных витрин =====
+python-docx>=1.1
+pdfplumber>=0.11
+xlrd>=2.0
+requests>=2.31
+Pillow>=10.0
+
+# OCR для отсканированных PDF (требует внешний Tesseract + языковой пакет rus):
+pytesseract>=0.3.10
+opencv-python-headless>=4.8

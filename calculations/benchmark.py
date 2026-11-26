@@ -19,6 +19,7 @@ import pandas as pd
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MARTS = os.path.join(BASE, "data", "marts")
+PREPARED = os.path.join(BASE, "data", "prepared")
 OUT = os.path.join(MARTS, "benchmark_mart.csv")
 
 TARGET_REGION = "Иркутская область"
@@ -75,7 +76,7 @@ def population_rows(pop_rows: pd.DataFrame, territory: str) -> pd.DataFrame:
 
 def main() -> None:
     reg = pd.read_csv(os.path.join(MARTS, "psychiatry_regions.csv"))
-    pop = pd.read_csv(os.path.join(MARTS, "szz_population_forecast_2030.csv"))
+    pop = pd.read_csv(os.path.join(PREPARED, "szz_population_forecast_2030.csv"))
 
     # только нужные нозологии + короткие имена
     reg = reg[reg["nosology"].isin(NOSOLOGY_MAP)].copy()

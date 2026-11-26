@@ -17,7 +17,7 @@ MANUAL = os.path.join(BASE, "data", "raw", "reference", "manual_corrections.json
 FORMULAS = os.path.join(BASE, "data", "raw", "reference", "formulas.json")
 FORMS_1036 = os.path.join(BASE, "data", "processed", "psychiatry_all_long.csv")
 FORM30_DIR = os.path.join(BASE, "data", "processed", "form_30_long")
-MARTS = os.path.join(BASE, "data", "marts")
+PREPARED = os.path.join(BASE, "data", "prepared")
 
 CELL_RE = re.compile(r"форма\s*(\d+)\s*,\s*табл\.\s*(\d+)\s*,\s*(?:стр\.\s*(\d+)\s*,\s*)?гр\.\s*(\d+)")
 PART_MARK = re.compile(r"^[А-Я]\)")
@@ -280,5 +280,5 @@ for k in range(1, MAXC + 1):
 cols += ["row_values"]
 my = my[cols]
 my.to_excel(ALL, index=False)
-my.to_csv(os.path.join(MARTS, "indicators_2013_2024.csv"), index=False, encoding="utf-8-sig")
+my.to_csv(os.path.join(PREPARED, "indicators_2013_2024.csv"), index=False, encoding="utf-8-sig")
 print("добавлены колонки компонентов (максимум", MAXC, "ячеек)")

@@ -28,9 +28,9 @@ PREPARED = os.path.join(BASE, "data", "prepared")
 REGIONS_SRC = os.path.join(MARTS, "psychiatry_regions.csv")
 RUSSIA_SRC = os.path.join(MARTS, "psychiatry_russia.csv")
 
-POP_OUT = os.path.join(MARTS, "szz_population_forecast_2030.csv")
-RUSSIA_OUT = os.path.join(MARTS, "psychiatry_russia_forecast_2030.csv")
-REGIONS_OUT = os.path.join(MARTS, "psychiatry_regions_forecast_2030.csv")
+POP_OUT = os.path.join(PREPARED, "szz_population_forecast_2030.csv")
+RUSSIA_OUT = os.path.join(PREPARED, "psychiatry_russia_forecast_2030.csv")
+REGIONS_OUT = os.path.join(PREPARED, "psychiatry_regions_forecast_2030.csv")
 VALIDATION = os.path.join(PREPARED, "szz_forecast_validation.csv")
 COMPARE = os.path.join(PREPARED, "szz_forecast_compare.csv")
 

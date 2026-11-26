@@ -26,12 +26,12 @@ MARTS = os.path.join(BASE, "data", "marts")
 PREPARED = os.path.join(BASE, "data", "prepared")
 FORMULAS = os.path.join(BASE, "data", "raw", "reference", "formulas.json")
 ALL = os.path.join(BASE, "data", "prepared", "indicators_fact_2013_2024.xlsx")
-POP_AVG = os.path.join(MARTS, "population_avg_forecast_2030.csv")
+POP_AVG = os.path.join(PREPARED, "population_avg_forecast_2030.csv")
 FORMS_1036 = os.path.join(BASE, "data", "processed", "psychiatry_all_long.csv")
 FORM30_DIR = os.path.join(BASE, "data", "processed", "form_30_long")
 
 REFERENCE = os.path.join(PREPARED, "indicator_reference.csv")
-FORECAST = os.path.join(MARTS, "indicators_forecast_2030.csv")
+FORECAST = os.path.join(PREPARED, "indicators_forecast_2030.csv")
 VALIDATION = os.path.join(PREPARED, "indicators_forecast_validation.csv")
 
 FORECAST_YEARS = [2025, 2026, 2027, 2028, 2029, 2030]

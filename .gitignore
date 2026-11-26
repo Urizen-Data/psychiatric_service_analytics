@@ -3,6 +3,8 @@
 /data/raw/
 /data/processed/
 /data/prepared/
+/_archive/
+/merge_tableau/
 
 # ===== Резервные и служебные копии внутри витрин =====
 /data/marts/_backup_*/

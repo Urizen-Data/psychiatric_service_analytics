@@ -32,8 +32,8 @@ SRC = os.path.join(PREPARED, "population_2013_2025.csv")
 
 HIST = os.path.join(PREPARED, "population_history_2013_2024.csv")
 FACT25 = os.path.join(PREPARED, "population_2025_fact.csv")
-FCST = os.path.join(MARTS, "population_forecast_2030.csv")
-AVG = os.path.join(MARTS, "population_avg_forecast_2030.csv")
+FCST = os.path.join(PREPARED, "population_forecast_2030.csv")
+AVG = os.path.join(PREPARED, "population_avg_forecast_2030.csv")
 VAL = os.path.join(PREPARED, "population_forecast_validation.csv")
 
 AGE_COLS = ["0–14", "15–17", "18–19", "20–39", "40–59", "60 и старше"]

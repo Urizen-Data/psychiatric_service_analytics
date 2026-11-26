@@ -21,6 +21,7 @@ import pandas as pd
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MARTS = os.path.join(BASE, "data", "marts")
+PREPARED = os.path.join(BASE, "data", "prepared")
 SZZ_ID_MAP = os.path.join(BASE, "data", "raw", "reference", "szz_id_map.json")
 
 # Семантические атрибуты (дропаем — разметка будет заново в semantic.py)
@@ -184,24 +185,28 @@ def merge_pair(fact_path, forecast_path, out_path, fact_end, szz=False):
 
 def main():
     # (факт, прогноз, выход, конец факта, szz-флаг).
+    # Факт-витрины СЗЗ (psychiatry_*.csv) — это и исходник, и итоговая витрина,
+    # поэтому лежат в marts/. Промежуточные факт/прогноз-CSV — в prepared/.
     # Промежуточные файлы НЕ удаляются — они нужны для инкрементального перезапуска
     # (режимы fact/forecast/marts в run_pipeline.py).
     pairs = [
-        ("indicators_2013_2024.csv", "indicators_forecast_2030.csv",
-         "indicators.csv", 2024, False),
-        ("psychiatry_regions.csv", "psychiatry_regions_forecast_2030.csv",
-         "psychiatry_regions.csv", 2025, True),
-        ("psychiatry_russia.csv", "psychiatry_russia_forecast_2030.csv",
-         "psychiatry_russia.csv", 2025, True),
+        (os.path.join(PREPARED, "indicators_2013_2024.csv"),
+         os.path.join(PREPARED, "indicators_forecast_2030.csv"),
+         os.path.join(MARTS, "indicators.csv"), 2024, False),
+        (os.path.join(MARTS, "psychiatry_regions.csv"),
+         os.path.join(PREPARED, "psychiatry_regions_forecast_2030.csv"),
+         os.path.join(MARTS, "psychiatry_regions.csv"), 2025, True),
+        (os.path.join(MARTS, "psychiatry_russia.csv"),
+         os.path.join(PREPARED, "psychiatry_russia_forecast_2030.csv"),
+         os.path.join(MARTS, "psychiatry_russia.csv"), 2025, True),
     ]
     print("=== СЛИЯНИЕ ФАКТ + ПРОГНОЗ ===")
     for fact, fc, out, fact_end, szz in pairs:
-        fp = os.path.join(MARTS, fact)
-        cp = os.path.join(MARTS, fc)
-        if not (os.path.exists(fp) and os.path.exists(cp)):
-            print(f"  ПРОПУСК {out}: нет исходников ({fact}/{fc})")
+        if not (os.path.exists(fact) and os.path.exists(fc)):
+            print(f"  ПРОПУСК {os.path.basename(out)}: нет исходников "
+                  f"({os.path.basename(fact)}/{os.path.basename(fc)})")
             continue
-        merge_pair(fp, cp, os.path.join(MARTS, out), fact_end=fact_end, szz=szz)
+        merge_pair(fact, fc, out, fact_end=fact_end, szz=szz)
 
     for f in ["indicators.csv", "psychiatry_regions.csv", "psychiatry_russia.csv"]:
         p = os.path.join(MARTS, f)

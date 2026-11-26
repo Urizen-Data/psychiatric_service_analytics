@@ -70,7 +70,7 @@ CHILD_COLS = ["0-14", "15-17"]
 # Вкладка «Среднегодовая» содержит собственную незадокументированную оценку возрастов
 # 2024, поэтому возрастные знаменатели 2024 переопределяем согласованной моделью:
 #   среднегодовая[2024] = (на начало[2024] + модель[на начало 2025]) / 2.
-FC_MODEL = os.path.join(BASE, "data", "marts", "population_forecast_2030.csv")
+FC_MODEL = os.path.join(BASE, "data", "prepared", "population_forecast_2030.csv")
 if os.path.exists(FC_MODEL):
     _fc = pd.read_csv(FC_MODEL)
     _fc25 = _fc[_fc["year"] == 2025]

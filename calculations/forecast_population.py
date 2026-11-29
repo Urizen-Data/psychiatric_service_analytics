@@ -13,11 +13,11 @@
   - среднегодовая[Y] = (на начало[Y] + на начало[Y+1]) / 2  →  знаменатели показателей.
 
 Выход (новые файлы, исходники не меняются):
-  populations/population_history_2013_2024.csv      — факт (24 ячейки/год)
-  populations/population_2025_fact.csv              — факт 2025 (итоги)
-  populations/population_forecast_2030.csv          — прогноз 2025–2031 (24 ячейки + происхождение)
-  populations/population_avg_forecast_2030.csv      — среднегодовая 2025–2030 (знаменатели)
-  populations/population_forecast_validation.csv    — диагностика выбора моделей
+  data/prepared/population_history_2013_2024.csv      — факт (24 ячейки/год)
+  data/prepared/population_2025_fact.csv              — факт 2025 (итоги)
+  data/prepared/population_forecast_2030.csv          — прогноз 2025–2031 (24 ячейки + происхождение)
+  data/prepared/population_avg_forecast_2030.csv      — среднегодовая 2025–2030 (знаменатели)
+  data/prepared/population_forecast_validation.csv    — диагностика выбора моделей
 """
 import os
 import numpy as np

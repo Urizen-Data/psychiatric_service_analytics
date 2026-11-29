@@ -17,6 +17,7 @@ MANUAL = os.path.join(BASE, "data", "raw", "reference", "manual_corrections.json
 FORMULAS = os.path.join(BASE, "data", "raw", "reference", "formulas.json")
 FORMS_1036 = os.path.join(BASE, "data", "processed", "psychiatry_all_long.csv")
 FORM30_DIR = os.path.join(BASE, "data", "processed", "form_30_long")
+MARTS = os.path.join(BASE, "data", "marts")
 PREPARED = os.path.join(BASE, "data", "prepared")
 
 CELL_RE = re.compile(r"форма\s*(\d+)\s*,\s*табл\.\s*(\d+)\s*,\s*(?:стр\.\s*(\d+)\s*,\s*)?гр\.\s*(\d+)")

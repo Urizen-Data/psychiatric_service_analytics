@@ -59,7 +59,7 @@ ENUMS = {
                            "Впервые в жизни", "Выздоровление", "Смерть",
                            "ДН", "КЛП", "ДН + КЛП", "По нозологиям", "По полу", "По возрасту",
                            "not_applicable"],
-    "calculation_type": ["Absolute", "Rate", "Structure", "Average", "Coefficient"],
+    "calculation_type": ["Absolute", "Rate", "Structure", "Average", "Coefficient", "абс. число", "отн. ед."],
     "measurement_unit": ["на 100 тыс.", "на 10 тыс.", "на 1000", "на 100", "%",
                          "дни", "коэффициент", "абс. число"],
 }
@@ -412,9 +412,9 @@ def derive_szz(table, name: str, measure_type: str) -> dict:
         context = "Все"
 
     if str(measure_type).strip().lower().startswith("абс"):
-        ct, unit = "Absolute", "абс. число"
+        ct, unit = "абс. число", "абс. число"
     else:
-        ct, unit = "Rate", "на 100 тыс."
+        ct, unit = "отн. ед.", "на 100 тыс."
 
     return {
         "entity_type": "Patient",

@@ -11,9 +11,9 @@
   4) «абс. число» = прогноз rate × прогноз населения / 100000 (согласованность).
 
 Выход (новые файлы, исходники не меняются):
-  data/marts/szz_population_forecast_2030.csv
-  data/marts/psychiatry_russia_forecast_2030.csv
-  data/marts/psychiatry_regions_forecast_2030.csv
+  data/prepared/szz_population_forecast_2030.csv
+  data/prepared/psychiatry_russia_forecast_2030.csv
+  data/prepared/psychiatry_regions_forecast_2030.csv
   data/prepared/szz_forecast_validation.csv
 """
 import os

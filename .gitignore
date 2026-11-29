@@ -4,12 +4,9 @@
 /data/processed/
 /data/prepared/
 /_archive/
-/merge_tableau/
 
 # ===== Резервные и служебные копии внутри витрин =====
 /data/marts/_backup_*/
-/data/marts/на всякий бэкап/
-/data/marts/поломанные после обновления прогноза/
 
 # ===== Python =====
 __pycache__/

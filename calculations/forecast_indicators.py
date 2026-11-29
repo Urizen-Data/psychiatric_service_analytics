@@ -11,9 +11,9 @@
   4) проверка — walk-forward всей цепочки (ячейка → показатель), MAE по горизонтам.
 
 Выход (новые файлы, исходники не меняются):
-  calculations/indicator_reference.csv        — справочник показателей
-  calculations/indicators_forecast_2030.csv   — прогноз 2025–2030
-  calculations/indicators_forecast_validation.csv — диагностика
+  data/prepared/indicator_reference.csv        — справочник показателей
+  data/prepared/indicators_forecast_2030.csv   — прогноз 2025–2030
+  data/prepared/indicators_forecast_validation.csv — диагностика
 """
 import os, re, json, glob
 import numpy as np

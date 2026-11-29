@@ -185,8 +185,6 @@ def merge_pair(fact_path, forecast_path, out_path, fact_end, szz=False):
 
 def main():
     # (факт, прогноз, выход, конец факта, szz-флаг).
-    # Факт-витрины СЗЗ (psychiatry_*.csv) — это и исходник, и итоговая витрина,
-    # поэтому лежат в marts/. Промежуточные факт/прогноз-CSV — в prepared/.
     # Промежуточные файлы НЕ удаляются — они нужны для инкрементального перезапуска
     # (режимы fact/forecast/marts в run_pipeline.py).
     pairs = [
@@ -201,12 +199,11 @@ def main():
          os.path.join(MARTS, "psychiatry_russia.csv"), 2025, True),
     ]
     print("=== СЛИЯНИЕ ФАКТ + ПРОГНОЗ ===")
-    for fact, fc, out, fact_end, szz in pairs:
-        if not (os.path.exists(fact) and os.path.exists(fc)):
-            print(f"  ПРОПУСК {os.path.basename(out)}: нет исходников "
-                  f"({os.path.basename(fact)}/{os.path.basename(fc)})")
+    for fp, cp, out, fact_end, szz in pairs:
+        if not (os.path.exists(fp) and os.path.exists(cp)):
+            print(f"  ПРОПУСК {out}: нет исходников ({fp}/{cp})")
             continue
-        merge_pair(fact, fc, out, fact_end=fact_end, szz=szz)
+        merge_pair(fp, cp, out, fact_end=fact_end, szz=szz)
 
     for f in ["indicators.csv", "psychiatry_regions.csv", "psychiatry_russia.csv"]:
         p = os.path.join(MARTS, f)

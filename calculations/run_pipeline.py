@@ -13,13 +13,22 @@
     fact       пересчёт факта (стадии 1–3) + витрины (7–9)
     forecast   пересчёт прогноза (стадии 4–6) + витрины (7–9)
     marts      только сборка витрин из готовых факт+прогноз (7–9)
-    semantic   только семантическая разметка + бенчмарк (8–9)
+    semantic   семантическая разметка и округление + бенчмарк (8–9)
     row_values пересчёт из row_values + факт-CSV + витрины (recalc + 3 + 7–9)
     list       показать стадии без запуска
 """
 import os
 import subprocess
 import sys
+
+# Windows-консоль (cp1251) не умеет кодировать «→» из UTF-8-описаний стадий —
+# переключаем stdout/stderr на UTF-8 (дочерние стадии уже работают через PYTHONIOENCODING).
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 

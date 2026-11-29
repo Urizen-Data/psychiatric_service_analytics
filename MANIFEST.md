@@ -34,8 +34,8 @@ python parser.py
 
 # 2. Расчётный конвейер (9 стадий, порядок обязателен)
 cd ../../calculations
-python run_pipeline.py full      # весь пайплайн (по умолчанию)
-python run_pipeline.py list      # показать стадии
+python main.py full      # весь пайплайн (по умолчанию)
+python main.py list      # показать стадии
 ```
 
 ## Стадии `full` (порядок обязателен)

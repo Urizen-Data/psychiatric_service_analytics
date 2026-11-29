@@ -27,7 +27,7 @@ data/prepared/population_2013_2025.csv ──► forecast_population ──► d
 
 ## 2. Скрипты (запускать по порядку из `calculations/`)
 
-> Единая точка входа — `run_pipeline.py` с режимами `full` / `fact` / `forecast` /
+> Единая точка входа — `main.py` с режимами `full` / `fact` / `forecast` /
 > `marts` / `semantic` (пересчитывает только зависимую часть пайплайна и доводит
 > изменения до витрин). Подробнее — в корневом README, раздел 9.
 

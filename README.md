@@ -217,17 +217,18 @@
 ```
 .
 ├── calculations/                 # расчётный пайплайн (факт → прогноз → витрины)
-│   ├── run_pipeline.py           # единая точка входа
+│   ├── main.py                   # единая точка входа (режимы full/fact/forecast/…)
+│   ├── config.py                 # пути и константы
+│   ├── common.py                 # общие утилиты (разбор формул, safe_eval)
 │   ├── build_all_tables.py       # 1. факт-таблица 153 показателей
 │   ├── analyze_time_series.py    # 2. заполнение пропусков из эталона
 │   ├── add_component_details.py  # 3. source/formula/компоненты + ручные правки
-│   ├── forecast_population.py    # 4. прогноз населения (знаменатели)
-│   ├── forecast_indicators.py    # 5. прогноз 153 показателей
-│   ├── forecast_szz.py           # 6. прогноз СЗЗ (РФ/регионы)
-│   ├── forecast_models.py        #    общие модели прогноза
-│   ├── merge_marts.py            # 7. слияние факт+прогноз → витрины
-│   ├── semantic.py               # 8. семантическая разметка (12 атрибутов)
-│   ├── benchmark.py              # 9. бенчмарк «ИО vs СФО vs РФ»
+│   ├── forecast.py               # 4. прогноз (население + показатели + СЗЗ)
+│   ├── merge_marts.py            # 5. слияние факт+прогноз → витрины
+│   ├── semantic.py               # 6. семантическая разметка (12 атрибутов)
+│   ├── benchmark.py              # 7. бенчмарк «ИО vs СФО vs РФ»
+│   ├── chronicity.py             # 8. хронизация (общая/первичная)
+│   ├── verify_refactor.py        #    верификация baseline/ vs output_new/
 │   ├── check_scales.py           #    сверка масштабов
 │   └── recalc_from_row_values.py #    пересчёт из row_values
 ├── parsers/
@@ -394,19 +395,18 @@ python parser.py
 
 ## 8. Расчётный пайплайн (`calculations/`)
 
-Единая точка входа `run_pipeline.py` с режимами `full`/`fact`/`forecast`/`marts`/`semantic`/`row_values`/`list`. Девять стадий (порядок обязателен):
+Единая точка входа `main.py` с режимами `full`/`fact`/`forecast`/`marts`/`semantic`/`row_values`/`list`. Восемь этапов (порядок обязателен):
 
 | # | Скрипт | Что делает |
 |---|---|---|
 | 1 | `build_all_tables.py` | факт-таблица 153 показателей 2013–2024 (из формул + эталона + форм + населения) |
 | 2 | `analyze_time_series.py` | заполнение пропусков (NaN) значениями эталона, флаг `from_etalon` |
 | 3 | `add_component_details.py` | source/formula/компоненты + ручные правки → fact CSV |
-| 4 | `forecast_population.py` | прогноз населения (знаменатели) |
-| 5 | `forecast_indicators.py` | прогноз 153 показателей → forecast CSV |
-| 6 | `forecast_szz.py` | прогноз СЗЗ (РФ/регионы) → forecast CSV |
-| 7 | `merge_marts.py` | слияние факт+прогноз → витрины (колонка `origin`) |
-| 8 | `semantic.py` | семантическая разметка (12 атрибутов) + округление |
-| 9 | `benchmark.py` | бенчмарк ИО vs СФО vs РФ → `benchmark_mart.csv` |
+| 4 | `forecast.py` | прогноз: население (знаменатели) + показатели ИО + СЗЗ (РФ/регионы) |
+| 5 | `merge_marts.py` | слияние факт+прогноз → витрины (колонка `origin`) |
+| 6 | `semantic.py` | семантическая разметка (12 атрибутов) + округление |
+| 7 | `benchmark.py` | бенчмарк ИО vs СФО vs РФ → `benchmark_mart.csv` |
+| 8 | `chronicity.py` | хронизация (общая/первичная) → витрины России и ИО |
 
 Вспомогательные: `recalc_from_row_values.py` (пересчёт из ручных сырых значений), `check_scales.py` (сверка масштабов).
 
@@ -583,13 +583,13 @@ python parser.py
 
 # 3. Расчётный пайплайн
 cd ../../calculations
-python run_pipeline.py full       # весь пайплайн
-python run_pipeline.py fact       # пересчёт факта (1–3) + витрины
-python run_pipeline.py forecast   # пересчёт прогноза (4–6) + витрины
-python run_pipeline.py marts      # сборка витрин (7–9)
-python run_pipeline.py semantic   # только разметка + бенчмарк (8–9)
-python run_pipeline.py row_values # пересчёт из row_values + витрины
-python run_pipeline.py list       # показать стадии
+python main.py full       # весь пайплайн (факт → прогноз → витрины → хронизация)
+python main.py fact       # пересчёт факта (1–3) + витрины (5–8)
+python main.py forecast   # пересчёт прогноза (4) + витрины (5–8)
+python main.py marts      # сборка витрин (5–8)
+python main.py semantic   # разметка + бенчмарк + хронизация (6–8)
+python main.py row_values # пересчёт из row_values + витрины
+python main.py list       # показать стадии
 ```
 
 ### Типовые сценарии правок и режим

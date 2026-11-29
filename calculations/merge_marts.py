@@ -186,7 +186,7 @@ def merge_pair(fact_path, forecast_path, out_path, fact_end, szz=False):
 def main():
     # (факт, прогноз, выход, конец факта, szz-флаг).
     # Промежуточные файлы НЕ удаляются — они нужны для инкрементального перезапуска
-    # (режимы fact/forecast/marts в run_pipeline.py).
+    # (режимы fact/forecast/marts в main.py).
     pairs = [
         (os.path.join(PREPARED, "indicators_2013_2024.csv"),
          os.path.join(PREPARED, "indicators_forecast_2030.csv"),

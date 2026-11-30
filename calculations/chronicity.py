@@ -1,15 +1,15 @@
 # -*- coding: utf-8 -*-
-"""Хронизация (коэффициент хронизации) для витрин России и Иркутской области.
+"""Доля впервые выявленных (первичная / общая) для витрин России и Иркутской области.
 
-Хронизация = общая заболеваемость / первичная заболеваемость.
+Доля впервые выявленных = первичная заболеваемость / общая заболеваемость × 100 %.
 
-- Россия (``psychiatry_russia.csv``): общая (табл. 4.4) / первичная (4.1 + 4.2),
-  новые строки ``metric_domain = "Хронизация"``, id = ``id_0.1.4.{1..5}``.
-- Иркутская область (``indicators.csv``): общая (id_4.*) / первичная (id_3.*)
+- Россия (``psychiatry_russia.csv``): первичная (4.1 + 4.2) / общая (табл. 4.4),
+  новые строки ``metric_domain = "Доля ПЗ"``, id = ``id_0.1.4.{1..5}``.
+- Иркутская область (``indicators.csv``): первичная (id_3.*) / общая (id_4.*)
   в одном разрезе («яблоки с яблоками»), новый блок ``id_11.x``; устаревший
   ``id_7.7`` удаляется.
 
-Идемпотентно: перед добавлением убираются ранее добавленные строки хронизации.
+Идемпотентно: перед добавлением убираются ранее добавленные строки.
 """
 import os
 
@@ -50,7 +50,7 @@ IO_PERS = {"ДН": "диспансерное наблюдение", "КЛП": "�
 
 
 def _io_name(nosology, gender, age_group, settlement_type, personnel_category):
-    """Полное имя показателя хронизации ИО с указанием разреза."""
+    """Полное имя показателя «доля впервые выявленных» ИО с указанием разреза."""
     parts = []
     if nosology in IO_NOSO:
         parts.append(IO_NOSO[nosology])
@@ -63,14 +63,14 @@ def _io_name(nosology, gender, age_group, settlement_type, personnel_category):
     if personnel_category in IO_PERS:
         parts.append(IO_PERS[personnel_category])
     razrez = ", ".join(parts) if parts else "всего"
-    return f"Коэффициент хронизации (отношение общей заболеваемости к первичной заболеваемости) — {razrez}"
+    return f"Доля впервые выявленных среди всех зарегистрированных (первичная / общая) — {razrez}"
 
 
 def add_russia_chronicity(df: pd.DataFrame) -> pd.DataFrame:
-    """Добавляет строки хронизации (id_0.1.4.x) в psychiatry_russia.csv."""
-    # Удаляем и «новую» (metric_domain=Хронизация), и «старую» (пустой id/домен —
-    # merge_marts сбрасывает id для строк хронизации) хронизацию — по имени.
-    df = df[~df["name"].astype(str).str.startswith("Коэффициент хронизации")].copy()
+    """Добавляет строки «доля впервые выявленных» (id_0.1.4.x) в psychiatry_russia.csv."""
+    # Удаляем ранее добавленные строки (старое имя «Коэффициент хронизации» и новое
+    # «Доля впервые выявленных»), в т.ч. после сброса id в merge_marts — по имени.
+    df = df[~df["name"].astype(str).str.startswith(("Коэффициент хронизации", "Доля впервые выявленных"))].copy()
 
     hier = df.drop_duplicates("nosology")[["nosology", "hierarchy_level"]]
 
@@ -86,7 +86,7 @@ def add_russia_chronicity(df: pd.DataFrame) -> pd.DataFrame:
     m = pr_sum.merge(ob_val, on=["year", "origin", "nosology"], how="inner")
     m = m.merge(hier, on="nosology", how="left")
     m = m[(m["pr"] > 0) & (m["ob"].notna())].copy()
-    m["value"] = (m["ob"] / m["pr"]).round(2)
+    m["value"] = (m["pr"] / m["ob"] * 100).round(2)
 
     rows = []
     for _, r in m.iterrows():
@@ -95,14 +95,14 @@ def add_russia_chronicity(df: pd.DataFrame) -> pd.DataFrame:
             "origin": r["origin"],
             "id": f"id_0.1.4.{RUSSIA_SUB[r['nosology']]}",
             "table": "",
-            "name": (f"Коэффициент хронизации (отношение общей заболеваемости к первичной "
-                     f"заболеваемости) — {RUSSIA_NAME_SUFFIX[r['nosology']]}"),
-            "measure_type": "коэффициент",
+            "name": (f"Доля впервые выявленных среди всех зарегистрированных "
+                     f"(первичная / общая) — {RUSSIA_NAME_SUFFIX[r['nosology']]}"),
+            "measure_type": "%",
             "value": f"{r['value']:.2f}",
             "lo": "",
             "hi": "",
             "forecast_model": "" if r["origin"] == "факт" else "производный",
-            "metric_domain": "Хронизация",
+            "metric_domain": "Доля ПЗ",
             "nosology": r["nosology"],
             "hierarchy_level": r["hierarchy_level"],
             "observation_context": "Все",
@@ -115,7 +115,7 @@ def add_russia_chronicity(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def add_io_chronicity(df: pd.DataFrame) -> pd.DataFrame:
-    """Удаляет id_7.7 и добавляет строки хронизации (id_11.x) в indicators.csv."""
+    """Удаляет id_7.7 и добавляет строки «доля впервые выявленных» (id_11.x) в indicators.csv."""
     df = df[df["id"] != "id_7.7"].copy()
     df = df[~df["id"].str.startswith("id_11.", na=False)].copy()
 
@@ -130,7 +130,7 @@ def add_io_chronicity(df: pd.DataFrame) -> pd.DataFrame:
     m["np"] = pd.to_numeric(m["numerator_p"], errors="coerce")
     m["no"] = pd.to_numeric(m["numerator_o"], errors="coerce")
     m = m[(m["np"] > 0) & (m["no"].notna())].copy()
-    m["ratio"] = (m["no"] / m["np"]).round(2)
+    m["ratio"] = (m["np"] / m["no"] * 100).round(2)
 
     rows = []
     for _, r in m.iterrows():
@@ -141,16 +141,16 @@ def add_io_chronicity(df: pd.DataFrame) -> pd.DataFrame:
             "id": nid,
             "name": _io_name(r["nosology"], r["gender"], r["age_group"],
                              r["settlement_type"], r["personnel_category"]),
-            "short_name": "КХ",
+            "short_name": "Доля ПЗ",
             "year": r["year"],
             "origin": r["origin"],
             "indicator": f"{r['ratio']:.2f}",
-            "numerator": r["numerator_o"],
-            "denominator": r["numerator_p"],
-            "scale": "1",
+            "numerator": r["numerator_p"],
+            "denominator": r["numerator_o"],
+            "scale": "100",
             "flag": "",
             "source": "производный",
-            "formula": f"Показатель {oid}/показатель {pid}",
+            "formula": f"Показатель {pid}/показатель {oid}",
             "name_1": "", "source_1": "", "value_1": "",
             "name_2": "", "source_2": "", "value_2": "",
             "row_values": "",
@@ -161,7 +161,7 @@ def add_io_chronicity(df: pd.DataFrame) -> pd.DataFrame:
             "lo": "",
             "hi": "",
             "value_type": "отн. ед.",
-            "entity_type": "Хронизация",
+            "entity_type": "Доля ПЗ",
             "metric_domain": "Заболеваемость",
             "nosology": r["nosology"],
             "hierarchy_level": r["hierarchy_level"],
@@ -171,32 +171,27 @@ def add_io_chronicity(df: pd.DataFrame) -> pd.DataFrame:
             "observation_context": r["observation_context_p"],
             "resource_type": r["resource_type_p"],
             "personnel_category": r["personnel_category"],
-            "calculation_type": "Коэффициент",
-            "measure_type": "коэффициент",
+            "calculation_type": "Структура",
+            "measure_type": "%",
         })
 
     new = pd.DataFrame(rows, columns=df.columns)
     out = pd.concat([df, new], ignore_index=True)
 
-    # коэффициент масштабно-инвариантен: значение кладём и в числитель (для параметра абс/отн)
-    mask = out["id"].str.startswith("id_11.", na=False)
-    out.loc[mask, "numerator"] = out.loc[mask, "indicator"]
-    out.loc[mask, "denominator"] = "1.0"
-
     return out[df.columns]
 
 
 def main() -> None:
-    """Применяет хронизацию к России и Иркутской области."""
+    """Применяет «долю впервые выявленных» к России и Иркутской области."""
     ru = pd.read_csv(RUSSIA, dtype=str, keep_default_na=False)
     ru = add_russia_chronicity(ru)
     ru.to_csv(RUSSIA, index=False, encoding="utf-8-sig")
-    print("Россия: строк хронизации =", int((ru["metric_domain"] == "Хронизация").sum()))
+    print("Россия: строк «Доля ПЗ» =", int((ru["metric_domain"] == "Доля ПЗ").sum()))
 
     ind = pd.read_csv(INDICATORS, dtype=str, keep_default_na=False)
     ind = add_io_chronicity(ind)
     ind.to_csv(INDICATORS, index=False, encoding="utf-8-sig")
-    print("ИО: строк хронизации =", int(ind["id"].str.startswith("id_11.", na=False).sum()))
+    print("ИО: строк «Доля ПЗ» =", int(ind["id"].str.startswith("id_11.", na=False).sum()))
 
 
 if __name__ == "__main__":

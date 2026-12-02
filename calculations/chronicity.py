@@ -1,13 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Доля впервые выявленных (первичная / общая) для витрин России и Иркутской области.
+"""Производные показатели для витрин России и Иркутской области.
 
-Доля впервые выявленных = первичная заболеваемость / общая заболеваемость × 100 %.
-
-- Россия (``psychiatry_russia.csv``): первичная (4.1 + 4.2) / общая (табл. 4.4),
-  новые строки ``metric_domain = "Доля ПЗ"``, id = ``id_0.1.4.{1..5}``.
-- Иркутская область (``indicators.csv``): первичная (id_3.*) / общая (id_4.*)
-  в одном разрезе («яблоки с яблоками»), новый блок ``id_11.x``; устаревший
-  ``id_7.7`` удаляется.
+- Доля впервые выявленных = первичная / общая × 100 %:
+  - Россия (``psychiatry_russia.csv``): id = ``id_0.1.4.{1..5}``.
+  - Иркутская область (``indicators.csv``): блок ``id_11.x``.
+- Длительность ДН = контингент ДН / снятые с ДН (лет), ИО (``indicators.csv``):
+  ``id_7.7``.
 
 Идемпотентно: перед добавлением убираются ранее добавленные строки.
 """
@@ -115,7 +113,7 @@ def add_russia_chronicity(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def add_io_chronicity(df: pd.DataFrame) -> pd.DataFrame:
-    """Удаляет id_7.7 и добавляет строки «доля впервые выявленных» (id_11.x) в indicators.csv."""
+    """Удаляет устаревший id_7.7 (коэфф. хронизации) и добавляет «долю впервые выявленных» (id_11.x)."""
     df = df[df["id"] != "id_7.7"].copy()
     df = df[~df["id"].str.startswith("id_11.", na=False)].copy()
 
@@ -181,8 +179,73 @@ def add_io_chronicity(df: pd.DataFrame) -> pd.DataFrame:
     return out[df.columns]
 
 
+def add_io_duration_dn(df: pd.DataFrame) -> pd.DataFrame:
+    """Пересчитывает id_7.7: средняя длительность ДН = контингент ДН / снятые с ДН.
+
+    Запас (контингент, состоящий под ДН) — знаменатель id_7.3; выбытие (снятые
+    с наблюдения) — числитель id_7.3. Длительность = запас / выбытие (лет),
+    в абсолютных величинах.
+    """
+    df = df[df["id"] != "id_7.7"].copy().reset_index(drop=True)
+
+    s = df[(df["id"] == "id_7.3") & (df["measure_type"] == "абс. число")].copy()
+    s["num"] = pd.to_numeric(s["numerator"], errors="coerce")    # снятые (выбытие)
+    s["den"] = pd.to_numeric(s["denominator"], errors="coerce")  # контингент (запас)
+    s = s[(s["num"] > 0) & (s["den"].notna())].copy()
+    s["dur"] = (s["den"] / s["num"]).round(2)
+
+    rows = []
+    for _, r in s.iterrows():
+        rows.append({
+            "id": "id_7.7",
+            "name": ("Средняя длительность диспансерного наблюдения "
+                     "(контингент, состоящий под ДН, к числу снятых с ДН), лет"),
+            "short_name": "Длит ДН",
+            "year": r["year"],
+            "origin": r["origin"],
+            "indicator": f"{r['dur']:.2f}",
+            "numerator": r["denominator"],
+            "denominator": r["numerator"],
+            "scale": "1",
+            "flag": "",
+            "source": "производный",
+            "formula": "форма 36, табл.2100, стр.1, гр.10 / форма 36, табл.2100, стр.1, гр.8",
+            "name_1": "", "source_1": "", "value_1": "",
+            "name_2": "", "source_2": "", "value_2": "",
+            "row_values": "",
+            "is_proportion": "False",
+            "den_type": "",
+            "pop_group": "",
+            "forecast_model": "" if r["origin"] == "факт" else "производный",
+            "lo": "",
+            "hi": "",
+            "value_type": "отн. ед.",
+            "entity_type": "Длительность ДН",
+            "metric_domain": "Диспансеризация",
+            "nosology": "Все",
+            "hierarchy_level": "0",
+            "gender": "Все",
+            "age_group": "Все",
+            "settlement_type": "Все",
+            "observation_context": "Не применимо",
+            "resource_type": "Не применимо",
+            "personnel_category": "Всего",
+            "calculation_type": "Среднее значение",
+            "measure_type": "лет",
+        })
+
+    new = pd.DataFrame(rows, columns=df.columns)
+    new = new.sort_values("year", kind="stable").reset_index(drop=True)
+
+    # вставка между id_7.6 и id_7.8
+    mask = df["id"] == "id_7.8"
+    pos = int(mask.idxmax()) if mask.any() else len(df)
+    out = pd.concat([df.iloc[:pos], new, df.iloc[pos:]], ignore_index=True)
+    return out[df.columns]
+
+
 def main() -> None:
-    """Применяет «долю впервые выявленных» к России и Иркутской области."""
+    """Применяет производные показатели к России и Иркутской области."""
     ru = pd.read_csv(RUSSIA, dtype=str, keep_default_na=False)
     ru = add_russia_chronicity(ru)
     ru.to_csv(RUSSIA, index=False, encoding="utf-8-sig")
@@ -190,8 +253,10 @@ def main() -> None:
 
     ind = pd.read_csv(INDICATORS, dtype=str, keep_default_na=False)
     ind = add_io_chronicity(ind)
+    ind = add_io_duration_dn(ind)
     ind.to_csv(INDICATORS, index=False, encoding="utf-8-sig")
     print("ИО: строк «Доля ПЗ» =", int(ind["id"].str.startswith("id_11.", na=False).sum()))
+    print("ИО: строк «Длительность ДН» (id_7.7) =", int((ind["id"] == "id_7.7").sum()))
 
 
 if __name__ == "__main__":

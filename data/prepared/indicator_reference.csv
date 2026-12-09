@@ -1,0 +1,154 @@
+﻿id,short_name,scale,den_type,pop_group,is_proportion
+id_2.1,ПЗ ПР тер,100000,population,total,False
+id_2.2,ОЗ ПР тер,100000,population,total,False
+id_3.1,ПЗ ПР муж,100000,population,male,False
+id_3.2,ПЗ ПР жен,100000,population,female,False
+id_3.3.1,УВ М,100,cell,,True
+id_3.3.2,УВ Ж,100,cell,,True
+id_3.4,ПЗ ПР 0-14,100000,population,0–14,False
+id_3.5,ПЗ ПР 15-17,100000,population,15–17,False
+id_3.6,ПЗ ПР 18-19,100000,population,18–19,False
+id_3.7,ПЗ ПР 20-39,100000,population,20–39,False
+id_3.8,ПЗ ПР 40-59,100000,population,40–59,False
+id_3.9,ПЗ ПР 60 и старше,100000,population,60 и старше,False
+id_3.10.1,УВ 0-14,100,cell,,True
+id_3.10.2,УВ 15-17,100,cell,,True
+id_3.10.3,УВ 18-19,100,cell,,True
+id_3.10.4,УВ 20-39,100,cell,,True
+id_3.10.5,УВ 40-59,100,cell,,True
+id_3.10.6,УВ 60 и старше,100,cell,,True
+id_3.11,ПЗ ПР ГОР,100000,population,urban,False
+id_3.12,ПЗ ПР СЕЛЬС,100000,population,rural,False
+id_3.13,ПЗ ПИСС,100000,population,total,False
+id_3.14,ПЗ ПРНХ,100000,population,total,False
+id_3.15,ПЗ УО,100000,population,total,False
+id_3.16,ПЗ Ш,100000,population,total,False
+id_3.17.1,УВ ПИСС,100,cell,,True
+id_3.17.2,УВ ПРНХ,100,cell,,True
+id_3.17.3,УВ УО,100,cell,,True
+id_3.18,ПЗ ПИСС 0-14,100000,population,0–14,False
+id_3.19,ПЗ ПИСС 15-17,100000,population,15–17,False
+id_3.20,ПЗ ПИСС 18-19,100000,population,18–19,False
+id_3.21,ПЗ ПИСС 20-39,100000,population,20–39,False
+id_3.22,ПЗ ПИСС 40-59,100000,population,40–59,False
+id_3.23,ПЗ ПИСС 60 И СТАРШЕ,100000,population,60 и старше,False
+id_3.24,ПЗ ПРНХ 0-14,100000,population,0–14,False
+id_3.25,ПЗ ПРНХ 15-17,100000,population,15–17,False
+id_3.26,ПЗ ПРНХ 18-19,100000,population,18–19,False
+id_3.27,ПЗ ПРНХ 20-39,100000,population,20–39,False
+id_3.28,ПЗ ПРНХ 40-59,100000,population,40–59,False
+id_3.29,ПЗ ПРНХ 60 И СТАРШЕ,100000,population,60 и старше,False
+id_3.30,ПЗ УО 0-14,100000,population,0–14,False
+id_3.31,ПЗ УО 15-17,100000,population,15–17,False
+id_3.32,ПЗ УО 18-19,100000,population,18–19,False
+id_3.33,ПЗ УО 20-39,100000,population,20–39,False
+id_3.34,ПЗ УО 40-59,100000,population,40–59,False
+id_3.35,ПЗ УО 60 И СТАРШЕ,100000,population,60 и старше,False
+id_3.36,ПЗ ПР ДН,100000,population,total,False
+id_3.37,ПЗ ПР К,100000,population,total,False
+id_3.38.1,УВ Д,100,cell,,True
+id_3.38.2,УВ К,100,cell,,True
+id_3.39,ПЗ ПИСС ДН,100000,population,total,False
+id_3.40,ПЗ ПРНХ ДН,100000,population,total,False
+id_3.41,ПЗ УО ДН,100000,population,total,False
+id_3.42,ПЗ ПИСС К,100000,population,total,False
+id_3.43,ПЗ ПРНХ К,100000,population,total,False
+id_3.44,ПЗ УО К,100000,population,total,False
+id_4.1,ОЗ ПР муж,100000,population,male,False
+id_4.2,ОЗ ПР жен,100000,population,female,False
+id_4.3.1,УВ М,100,cell,,True
+id_4.3.2,УВ Ж,100,cell,,True
+id_4.4,ОЗ ПР 0-14,100000,population,0–14,False
+id_4.5,ОЗ ПР 15-17,100000,population,15–17,False
+id_4.6,ОЗ ПР 18-19,100000,population,18–19,False
+id_4.7,ОЗ ПР 20-39,100000,population,20–39,False
+id_4.8,ОЗ ПР 40-59,100000,population,40–59,False
+id_4.9,ОЗ ПР 60 и старше,100000,population,60 и старше,False
+id_4.10.1,УВ 0-14,100,cell,,True
+id_4.10.2,Удельный вес лиц 15-17,100,cell,,True
+id_4.10.3,УВ 18-19,100,cell,,True
+id_4.10.4,Удельный вес лиц 20-39,100,cell,,True
+id_4.10.5,УВ 40-59,100,cell,,True
+id_4.10.6,УВ 60 и старше,100,cell,,True
+id_4.11,ОЗ ПР ГОР,100000,population,urban,False
+id_4.12,ОЗ ПР СЕЛЬС,100000,population,rural,False
+id_4.13,ОЗ ПИСС,100000,population,total,False
+id_4.14,ОЗ ПРНХ,100000,population,total,False
+id_4.15,ОЗ УО,100000,population,total,False
+id_4.16,ОЗ Ш,100000,population,total,False
+id_4.17.1,УВ ПИСС,100,cell,,True
+id_4.17.2,УВ ПРНХ,100,cell,,True
+id_4.17.3,УВ УО,100,cell,,True
+id_4.18,ОЗ ПИСС 0-14,100000,population,0–14,False
+id_4.19,ОЗ ПИСС 15-17,100000,population,15–17,False
+id_4.20,ОЗ ПИСС 18-19,100000,population,18–19,False
+id_4.21,ОЗ ПИСС 20-39,100000,population,20–39,False
+id_4.22,ОЗ ПИСС 40-59,100000,population,40–59,False
+id_4.23,ОЗ ПИСС 60 И СТАРШЕ,100000,population,60 и старше,False
+id_4.24,ОЗ ПРНХ 0-14,100000,population,0–14,False
+id_4.25,ОЗ ПРНХ 15-17,100000,population,15–17,False
+id_4.26,ОЗ ПРНХ 18-19,100000,population,18–19,False
+id_4.27,ОЗ ПРНХ 20-39,100000,population,20–39,False
+id_4.28,ОЗ ПРНХ 40-59,100000,population,40–59,False
+id_4.29,ОЗ ПРНХ 60 И СТАРШЕ,100000,population,60 и старше,False
+id_4.30,ОЗ УО 0-14,100000,population,0–14,False
+id_4.31,ОЗ УО 15-17,100000,population,15–17,False
+id_4.32,ОЗ УО 18-19,100000,population,18–19,False
+id_4.33,ОЗ УО 20-39,100000,population,20–39,False
+id_4.34,ОЗ УО 40-59,100000,population,40–59,False
+id_4.35,ОЗ УО 60 И СТАРШЕ,100000,population,60 и старше,False
+id_4.36,ОЗ ПР ДН,100000,population,total,False
+id_4.37,ОЗ ПР К,100000,population,total,False
+id_4.38.1,УВ Д,100,cell,,True
+id_4.38.2,УВ К,100,cell,,True
+id_4.39,ОЗ ПИСС ДН,100000,population,total,False
+id_4.40,ОЗ ПРНХ ДН,100000,population,total,False
+id_4.41,ОЗ УО ДН,100000,population,total,False
+id_4.42,ОЗ ПИСС К,100000,population,total,False
+id_4.43,ОЗ ПРНХ К,100000,population,total,False
+id_4.44,ОЗ УО К,100000,population,total,False
+id_5.1,СП ДН,1000,cell,,False
+id_5.2,СПЗ ДН,1000,cell,,False
+id_5.3,СП К,1000,cell,,False
+id_5.4,СПЗ К,1000,cell,,False
+id_6.1,ПИ,10000,population,total,False
+id_6.2,ОИ,10000,population,total,False
+id_7.1,ЧВ ДН,100000,population,total,False
+id_7.2,ЧВ ДН В/В,100,cell,,False
+id_7.3,ЧС ДН,100,cell,,False
+id_7.4,ЧС ДН улучш,100,cell,,False
+id_7.5,ЧС смерть,100,cell,,False
+id_7.6,Доля ум,100,cell,,True
+id_7.7,КХ,1,indicator,,False
+id_7.8,Ч суиц,100,cell,,False
+id_8.1,ГЗ,100000,population,total,False
+id_8.2,ГЗ ПИСС,100000,population,total,False
+id_8.3,ГЗ ПРНХ,100000,population,total,False
+id_8.4,ГЗ УО,100000,population,total,False
+id_8.5.1,ГЗ ПИСС,100,cell,,True
+id_8.5.2,ГЗ ПРНХ,100,cell,,True
+id_8.5.3,ГЗ УО,100,cell,,True
+id_8.6,ГЗ взр,100000,population,adult,False
+id_8.7,ГЗ дети 0-17,100000,population,child,False
+id_9.1,Койки псих взр,10000,population,adult,False
+id_9.2,Койки психдет,10000,population,child,False
+id_9.3,Зан койки взр,1,cell,,False
+id_9.4,Зан койки дет,1,cell,,False
+id_9.5,ДГ,1,cell,,False
+id_9.6,ДГ ПИСС,1,cell,,False
+id_9.7,ДГ ПРНХ,1,cell,,False
+id_9.8,ДГ УО,1,cell,,False
+id_9.9,Длит пр взр,1,cell,,False
+id_9.10,Длит пр дет,1,cell,,False
+id_9.11,ОК взр,1,cell,,False
+id_9.12,ОК дет,1,cell,,False
+id_9.13,Лет взр,100,cell,,True
+id_9.14,Лет дет,100,cell,,True
+id_10.1,Врачи псих,10000,population,total,False
+id_10.2,УК врачи псих,100,cell,,True
+id_10.3,УФ врачи псих,100,cell,,True
+id_10.4,КС врачи псих,1,cell,,False
+id_10.5,Врачи псих участ,10000,population,total,False
+id_10.6,УК врачи псих участ,100,cell,,True
+id_10.7,УФ врачи псих участ,100,cell,,True
+id_10.8,КС врачи псих участ,1,cell,,False

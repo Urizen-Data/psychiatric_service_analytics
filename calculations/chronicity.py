@@ -188,7 +188,7 @@ def add_io_duration_dn(df: pd.DataFrame) -> pd.DataFrame:
     """
     df = df[df["id"] != "id_7.7"].copy().reset_index(drop=True)
 
-    s = df[(df["id"] == "id_7.3") & (df["measure_type"] == "абс. число")].copy()
+    s = df[df["id"] == "id_7.3"].copy()
     s["num"] = pd.to_numeric(s["numerator"], errors="coerce")    # снятые (выбытие)
     s["den"] = pd.to_numeric(s["denominator"], errors="coerce")  # контингент (запас)
     s = s[(s["num"] > 0) & (s["den"].notna())].copy()

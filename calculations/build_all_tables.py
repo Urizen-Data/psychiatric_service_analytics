@@ -67,19 +67,24 @@ CHILD_COLS = ["0-14", "15-17"]
 
 # --- 2024: возрастная структура среднегодовой — из прогнозной модели ---
 # На 01.01.2025 подтверждены только итоги (всего/пол/тип), возрастной разбивки нет.
-# Вкладка «Среднегодовая» содержит собственную незадокументированную оценку возрастов
-# 2024, поэтому возрастные знаменатели 2024 переопределяем согласованной моделью:
+# Возрастные знаменатели 2024 переопределяем согласованной моделью:
 #   среднегодовая[2024] = (на начало[2024] + модель[на начало 2025]) / 2.
+# Файл прогноза населения строится на этапе 0 конвейера (ДО этого скрипта), поэтому
+# чтение БЕЗУСЛОВНОЕ — результат детерминирован (ревью п.11: чистая и повторная
+# сборка дают одинаковые знаменатели).
 FC_MODEL = os.path.join(BASE, "data", "prepared", "population_forecast_2030.csv")
-if os.path.exists(FC_MODEL):
-    _fc = pd.read_csv(FC_MODEL)
-    _fc25 = _fc[_fc["year"] == 2025]
-    _AGE_TO_FC = {"0-14": "0–14", "15-17": "15–17", "18-19": "18–19",
-                  "20-39": "20–39", "40-59": "40–59", "60+": "60 и старше"}
-    for _k, _fck in _AGE_TO_FC.items():
-        _m25 = pd.to_numeric(_fc25[_fck], errors="coerce").sum()
-        _b24 = na_nachalo(2024, _k)
-        sg.loc[2024, _k] = (_b24 + _m25) / 2.0
+if not os.path.exists(FC_MODEL):
+    raise SystemExit(
+        f"Нет {FC_MODEL}. Сначала запустите `python forecast.py population` "
+        "(этап 0 конвейера) или `python main.py full`.")
+_fc = pd.read_csv(FC_MODEL)
+_fc25 = _fc[_fc["year"] == 2025]
+_AGE_TO_FC = {"0-14": "0–14", "15-17": "15–17", "18-19": "18–19",
+              "20-39": "20–39", "40-59": "40–59", "60+": "60 и старше"}
+for _k, _fck in _AGE_TO_FC.items():
+    _m25 = pd.to_numeric(_fc25[_fck], errors="coerce").sum()
+    _b24 = na_nachalo(2024, _k)
+    sg.loc[2024, _k] = (_b24 + _m25) / 2.0
 
 
 def pop_lookup(key, year):
@@ -93,140 +98,10 @@ def pop_lookup(key, year):
         return int(round(sg.loc[year, CHILD_COLS].sum()))
     return int(round(sg.loc[year, key]))
 
-# ------------------------ Формы 10 и 36 ---------------------------------
-c = pd.read_csv(FORMS_1036)
-c["form_number"] = c.form_number.astype(int)
-c["year"] = c.year.astype(int)
-c["table_code"] = c.table_code.astype(str).str.strip()
-c["row_number"] = c.row_number.astype(str).str.strip()
-c["column_number"] = c.column_number.astype(str).str.strip()
-c = c.drop_duplicates(subset=["form_number", "year", "table_code", "row_number", "column_number"])
-c_idx = c.set_index(["form_number", "year", "table_code", "row_number", "column_number"])
+# ------------------------ единый механизм чтения ячеек --------------------
+from cells import make_cell_resolver
 
-
-def build_row_map_2013(c):
-    """Сопоставление строк форм 10/36 за 2013 с нумерацией 2014+.
-
-    В 2013 году нумерация строк в формах отличалась (например, «умственная
-    отсталость» — стр.22, ПРНХ — стр.14 вместо 24/15). Сверяем по связке
-    ICD-10 + наименование (entity_name) без приписки «сумма строк …»; имя —
-    запасной ключ только при уникальности.
-    Возвращает {(form, table, row_2014) -> row_2013} для сдвинутых строк.
-    """
-    def _norm(s):
-        s = str(s).lower().replace("ё", "е")
-        s = re.sub(r"[^a-zа-я0-9 ]", " ", s)
-        return re.sub(r"\s+", " ", s).strip()
-
-    def _key(s):
-        return re.sub(r"сумма строк.*$", "", _norm(s)).strip()
-
-    def _icd(v):
-        v = _norm(v)
-        if not v or v.startswith("сумма") or v == "nan":
-            return ""
-        return v
-
-    ref = c[c.year >= 2014]
-    sub = c[c.year == 2013]
-    canon = {}
-    for (f, t, r), grp in ref.groupby(["form_number", "table_code", "row_number"]):
-        icds = [x for x in grp.icd10.map(_icd) if x]
-        icd = pd.Series(icds).mode().iloc[0] if icds else ""
-        name = grp.entity_name.astype(str).map(_key).mode().iloc[0]
-        canon[(int(f), str(t), str(r))] = (icd, name)
-    tup13 = {}
-    name13 = {}
-    for (f, t), grp in sub.groupby(["form_number", "table_code"]):
-        tm = {}
-        nm = {}
-        for rn, g in grp.groupby("row_number"):
-            icd = _icd(g.icd10.iloc[0])
-            name = _key(g.entity_name.iloc[0])
-            tm.setdefault((icd, name), str(rn))
-            nm.setdefault(name, []).append(str(rn))
-        tup13[(int(f), str(t))] = tm
-        name13[(int(f), str(t))] = nm
-    out = {}
-    for (f, t, r), (icd, name) in canon.items():
-        r13 = tup13.get((f, t), {}).get((icd, name))
-        if r13 is None:
-            rows = name13.get((f, t), {}).get(name, [])
-            if len(rows) == 1:
-                r13 = rows[0]
-        if r13 is not None and r13 != r:
-            out[(f, t, r)] = r13
-    return out
-
-
-ROW_2013 = build_row_map_2013(c)
-
-# 2023–2024: в форму 36 добавлена графа «дети, проживающие в ДДИ», из-за чего
-# последующие графы сдвинулись на +1 (сверка по metric_name). Маппинг граф,
-# используемых в формулах (нумерация 2014–2022), -> фактическая графа 2023/2024.
-COL_SHIFT_2023 = {
-    ("2100", "8"): "9",
-    ("2100", "9"): "10",
-    ("2100", "10"): "11",
-    ("2110", "10"): "11",
-    ("2180", "7"): "8",
-    ("2300", "10"): "11",
-    ("2300", "11"): "12",
-}
-
-# Парсер по-разному нумерует графы табл.2120/2150: в 2020/2022/2023 (xlsx) графы
-# начинаются с 3, в остальные годы — с 1. Формулы используют 1-базовую нумерацию,
-# поэтому для этих лет нужен сдвиг +2 (сверка по metric_name).
-COL_OFFSET_2120_2150 = {2020: 2, 2022: 2, 2023: 2}
-
-f30 = pd.concat([pd.read_excel(f) for f in glob.glob(os.path.join(FORM30_DIR, "*.xlsx"))],
-                ignore_index=True)
-f30["form_number"] = f30.form_number.astype(int)
-f30["year"] = f30.year.astype(int)
-f30["table_code"] = f30.table_code.astype(str).str.strip()
-f30["row_number"] = f30.row_number.astype(str).str.strip()
-f30["column_number"] = f30.column_number.astype(str).str.strip()
-f30 = f30.drop_duplicates(subset=["form_number", "year", "table_code", "row_number", "column_number"])
-f30["entity_l"] = f30.entity_name.astype(str).str.strip().str.lower()
-
-# форма 30: надёжный маппинг строк по названию (номера строк в форме менялись)
-F30_ENTITY = {
-    (3100, "37"): "психиатрические для взрослых",
-    (3100, "38"): "психиатрические для детей",
-    (1100, "67"): "психиатры",
-    (1100, "68"): "из них участковые",
-}
-
-# 2018/2020: в форме 30 табл.3100 сдвиг граф (вставлена «дневные стационары»):
-# «умерло» 13→14, «койко-дни» 15→17.
-COL_SHIFT_F30_3100 = {2018: {"13": "14", "15": "17"}, 2020: {"13": "14", "15": "17"}}
-
-
-def cell(form, table, row, col, year):
-    if form == 30:
-        ent = F30_ENTITY.get((int(table), str(row)))
-        if ent:
-            # 2018/2020: сдвиг граф табл.3100 («умерло» 13→14, «койко-дни» 15→17)
-            if int(table) == 3100 and year in COL_SHIFT_F30_3100:
-                col = COL_SHIFT_F30_3100[year].get(str(col), col)
-            sub = f30[(f30.table_code == str(table)) & (f30.year == year) &
-                      (f30.entity_l == ent) & (f30.column_number == str(col))]
-            if len(sub):
-                return float(sub.value_num.iloc[0])
-        return np.nan
-    # 2013: нумерация строк форм 10/36 отличалась от 2014+ — подставляем верную строку
-    if year == 2013 and form in (10, 36):
-        row = ROW_2013.get((int(form), str(table), str(row)), row)
-    # 2023/2024: в форме 36 добавлена графа «дети ДДИ» — сдвиг последующих граф
-    if year in (2023, 2024) and form == 36:
-        col = COL_SHIFT_2023.get((str(table), str(col)), col)
-    # табл.2120/2150: парсер в 2020/2022/2023 нумерует графы с 3 — сдвиг +2
-    if form == 36 and str(table) in ("2120", "2150") and year in COL_OFFSET_2120_2150:
-        col = str(int(col) + COL_OFFSET_2120_2150[year])
-    try:
-        return float(c_idx.loc[(form, year, str(table), str(row), str(col)), "value_num"])
-    except KeyError:
-        return np.nan
+resolve = make_cell_resolver()
 
 
 # --------------------------- Парсинг формул -----------------------------
@@ -267,7 +142,7 @@ def pop_key_from_phrase(phrase):
 
 def replace_tokens(expr, year):
     def rc(m):
-        return str(cell(int(m.group(1)), int(m.group(2)), int(m.group(3) or "1"), int(m.group(4)), year))
+        return str(resolve(int(m.group(1)), int(m.group(2)), int(m.group(3) or "1"), int(m.group(4)), year)["value"])
     e = CELL_RE.sub(rc, expr)
     def rp(m):
         return str(pop_lookup(pop_key_from_phrase(m.group(0)), year))

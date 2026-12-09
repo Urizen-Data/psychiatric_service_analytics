@@ -7,7 +7,7 @@
 ВАЖНО: парсер извлекает СЫРЫЕ таблицы «как есть» и НЕ исправляет расхождения
 нумерации строк/граф между годами. Все корректировки (сдвиги строк и граф,
 переименования, разрешение ссылок) делаются в расчётном слое
-(calculations/build_all_tables.py, forecast_indicators.py, add_component_details.py)
+(calculations/build_all_tables.py, forecast.py, add_component_details.py)
 и перечислены ниже в разделе «Известные сдвиги».
 
 Основной сценарий:

@@ -1,0 +1,4 @@
+﻿dataset,key_type,rows,unmapped,errors_count,warnings_count,issues,dropped_attrs
+indicators.csv,id,2754,0,0,0,,
+psychiatry_regions.csv,szz,25766,0,0,0,,entity_type ; gender ; age_group ; settlement_type ; personnel_category
+psychiatry_russia.csv,szz,1270,160,0,11,[полнота] entity_type: 160 строк без значения ; [полнота] metric_domain: 160 строк без значения ; [полнота] nosology: 160 строк без значения ; [полнота] gender: 160 строк без значения ; [полнота] age_group: 160 строк без значения ; [полнота] settlement_type: 160 строк без значения ; [полнота] observation_context: 160 строк без значения ; [полнота] resource_type: 160 строк без значения ; [полнота] personnel_category: 160 строк без значения ; [полнота] calculation_type: 160 строк без значения ; [полнота] measurement_unit: 160 строк без значения,

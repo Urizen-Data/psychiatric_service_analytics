@@ -17,6 +17,7 @@
 """
 import os
 import json
+import sys
 import pandas as pd
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -199,11 +200,18 @@ def main():
          os.path.join(MARTS, "psychiatry_russia.csv"), 2025, True),
     ]
     print("=== СЛИЯНИЕ ФАКТ + ПРОГНОЗ ===")
+    missing = []
     for fp, cp, out, fact_end, szz in pairs:
         if not (os.path.exists(fp) and os.path.exists(cp)):
-            print(f"  ПРОПУСК {out}: нет исходников ({fp}/{cp})")
+            missing.append(f"{out}: нет исходников ({fp} / {cp})")
             continue
         merge_pair(fp, cp, out, fact_end=fact_end, szz=szz)
+    if missing:
+        # отсутствие исходников — ошибка, а не молчаливый пропуск (ревью п.12)
+        print("ОШИБКА: отсутствуют обязательные исходники слияния:")
+        for m in missing:
+            print("  -", m)
+        sys.exit(1)
 
     for f in ["indicators.csv", "psychiatry_regions.csv", "psychiatry_russia.csv"]:
         p = os.path.join(MARTS, f)

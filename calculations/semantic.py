@@ -11,6 +11,7 @@
   data/marts/*.csv                         — обогащённые витрины (перезапись)
 """
 import os
+import sys
 import pandas as pd
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -120,7 +121,7 @@ def domain_of(iid: str, short_name: str) -> str:
     # и структура ГЗ id_8.5.x) → единый домен «Структура»
     if (p in ("id_3", "id_4") and (s.startswith("ув ") or "удельн" in s)) or iid.startswith("id_8.5"):
         return "Структура"
-    if iid in ("id_2.1", "id_2.2") or p in ("id_3", "id_4"):
+    if iid in ("id_2.1", "id_2.2") or p in ("id_3", "id_4", "id_11"):
         return "Заболеваемость"
     return {
         "id_5": "Суициды",
@@ -187,6 +188,8 @@ def entity_of(iid: str, short_name: str) -> str:
         return "Укомплектованность (физлица)"
     if iid in ("id_10.4", "id_10.8"):
         return "Совместительство"
+    if p == "id_11":
+        return "Доля ПЗ"
     return "Первичная"
 
 
@@ -524,7 +527,7 @@ def validate(df: pd.DataFrame, key_type: str) -> list:
             issues.append(f"[логика] ресурсные сущности → {a} должно быть «{na}», "
                           f"{len(bad)} строк нарушают")
     nonres = df[~df["entity_type"].isin(RESOURCE_ENTITIES)]
-    bad = nonres[nonres["resource_type"] != na]
+    bad = nonres[nonres["resource_type"].notna() & (nonres["resource_type"] != na)]
     if len(bad):
         issues.append(f"[логика] не-ресурсные → resource_type заполнен у {len(bad)} строк")
     # 4. масштаб ↔ единица измерения (для id)
@@ -574,11 +577,11 @@ ROUND_DECIMALS = {
 
 
 def round_values(df: pd.DataFrame) -> pd.DataFrame:
-    """Округляет числовые значения витрины для читаемости.
+    """Округляет только отображаемые значения (indicator/value/lo/hi) по единице.
 
-    Главный показатель (indicator/value) и границы прогноза (lo/hi) — по единице
-    измерения measurement_unit; сырые абсолютные компоненты (числитель/знаменатель/
-    компоненты) — до целых.
+    Компоненты (numerator/denominator/value_1/value_2) храним с полной точностью,
+    чтобы расчёт воспроизводился из сохранённых полей (ревью п.6); формат для
+    показа задаётся в Tableau.
     """
     df = df.copy()
     if "measurement_unit" in df.columns:
@@ -594,10 +597,6 @@ def round_values(df: pd.DataFrame) -> pd.DataFrame:
         for col in ["indicator", "value", "lo", "hi"]:
             if col in df.columns:
                 df[col] = [_rnd(x, d) for x, d in zip(df[col], dec)]
-    # сырые абсолютные значения — до целых
-    for col in ["numerator", "denominator", "value_1", "value_2"]:
-        if col in df.columns:
-            df[col] = [int(round(x)) if pd.notna(x) else x for x in df[col]]
     return df
 
 
@@ -624,21 +623,9 @@ def finalize_units(df: pd.DataFrame, key_type: str) -> pd.DataFrame:
     return df
 
 
-def duplicate_for_value_type(df: pd.DataFrame) -> pd.DataFrame:
-    """Дублирует строки для переключения абс/отн через value_type.
-
-    Оригинал: value_type = «отн. ед.», indicator = относительное значение.
-    Дубликат: value_type = «абс. число», indicator = значение из numerator,
-    measure_type = «абс. число».
-    Состав и порядок колонок не меняются.
-    """
-    df = df.copy()
-    df["value_type"] = "отн. ед."
-    dup = df.copy()
-    dup["value_type"] = "абс. число"
-    dup["indicator"] = dup["numerator"]
-    dup["measure_type"] = "абс. число"
-    return pd.concat([df, dup], ignore_index=True)
+# ВАЖНО: переключение «отн. ед. / абс. число» реализуется БЕЗ дублирования строк:
+# для показателей ИО value_type всегда «отн. ед.», а абсолютное значение лежит в
+# колонке numerator (в Tableau — параметр [p_Value_Type] + вычисляемое поле «значение»).
 
 
 def main() -> None:
@@ -656,6 +643,7 @@ def main() -> None:
         ("psychiatry_russia.csv", "szz"),
     ]
     report, unmapped_rows = [], []
+    all_errors = []
     for fname, key_type in files:
         path = os.path.join(MARTS, fname)
         df = pd.read_csv(path)
@@ -665,6 +653,12 @@ def main() -> None:
         enriched = enrich(df, key_type)
         unmapped = enriched[enriched["entity_type"].isna()]
         issues = validate(enriched, key_type)
+        # ошибки vs предупреждения (ревью п.12): [полнота] (не размечено, напр. население)
+        # — предупреждение; enum/логика/масштаб (неизвестная единица, конфликт, несогласованный
+        # итог, несовместимый интервал) — ошибка, останавливает выпуск.
+        errors = [i for i in issues if not i.startswith("[полнота]")]
+        warnings = [i for i in issues if i.startswith("[полнота]")]
+        all_errors.extend(f"{fname}: {i}" for i in errors)
         enriched, dropped = drop_constant_attrs(enriched)
         enriched = round_values(enriched)
         enriched = finalize_units(enriched, key_type)
@@ -688,19 +682,19 @@ def main() -> None:
         # hierarchy_level — целое (0/1/2, пусто = не применимо)
         if "hierarchy_level" in enriched.columns:
             enriched["hierarchy_level"] = enriched["hierarchy_level"].astype("Int64")
-        # переключение абс/отн через value_type: дублируем строки (только id-витрина,
-        # у СЗЗ value_type уже содержит и «абс. число», и «отн. ед.»)
-        if key_type == "id" and "numerator" in enriched.columns:
-            enriched = duplicate_for_value_type(enriched)
+        # переключение «абс/отн» без дублей: value_type = «отн. ед.», абсолют — в numerator
         enriched.to_csv(path, index=False, encoding="utf-8-sig")
         print(f"\n{fname}: {len(enriched)} строк | не размечено {len(unmapped)} | "
-              f"нарушений {len(issues)} | удалено констант {len(dropped)}"
+              f"ошибок {len(errors)} | предупреждений {len(warnings)} | удалено констант {len(dropped)}"
               + (f": {', '.join(dropped)}" if dropped else ""))
-        for i in issues:
-            print("   ", i)
+        for i in errors:
+            print("   ОШИБКА:", i)
+        for i in warnings:
+            print("   предупреждение:", i)
         report.append({
             "dataset": fname, "key_type": key_type, "rows": len(enriched),
-            "unmapped": int(len(unmapped)), "issues_count": len(issues),
+            "unmapped": int(len(unmapped)), "errors_count": len(errors),
+            "warnings_count": len(warnings),
             "issues": " ; ".join(issues),
             "dropped_attrs": " ; ".join(dropped),
         })
@@ -709,7 +703,14 @@ def main() -> None:
                  else f"{r.get('table')} | {r.get('name')} | {r.get('measure_type')}")
             unmapped_rows.append({"dataset": fname, "key_type": key_type, "key": k})
 
-    # 3. отчёты
+    # 3. проверки — обязательное условие публикации (ревью п.12): ошибки роняют сборку
+    if all_errors:
+        print(f"\nОШИБКА: {len(all_errors)} нарушений — публикация витрин остановлена:")
+        for e in all_errors:
+            print("  -", e)
+        sys.exit(1)
+
+    # 4. отчёты
     pd.DataFrame(report).to_csv(os.path.join(PREPARED, "validation_report.csv"),
                                 index=False, encoding="utf-8-sig")
     if unmapped_rows:

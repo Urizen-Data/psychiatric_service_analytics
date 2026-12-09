@@ -1,0 +1,311 @@
+[
+  {
+    "id": "id_2.1",
+    "year": 2024,
+    "numerator": 7007.0,
+    "denominator": 2326414.5
+  },
+  {
+    "id": "id_3.1",
+    "year": 2016,
+    "numerator": 4024.0,
+    "denominator": 1111367.0
+  },
+  {
+    "id": "id_3.2",
+    "year": 2016,
+    "numerator": 4985.0,
+    "denominator": 1302657.5
+  },
+  {
+    "id": "id_3.2",
+    "year": 2024,
+    "numerator": 2727.0,
+    "denominator": 1259298.0
+  },
+  {
+    "id": "id_3.3.1",
+    "year": 2016,
+    "numerator": 4024.0,
+    "denominator": 9009.0
+  },
+  {
+    "id": "id_3.3.2",
+    "year": 2016,
+    "numerator": 4985.0,
+    "denominator": 9009.0
+  },
+  {
+    "id": "id_3.4",
+    "year": 2016,
+    "numerator": 3904.0,
+    "denominator": 485925.0
+  },
+  {
+    "id": "id_3.5",
+    "year": 2016,
+    "numerator": 570.0,
+    "denominator": 74070.0
+  },
+  {
+    "id": "id_3.6",
+    "year": 2016,
+    "numerator": 254.0,
+    "denominator": 46752.0
+  },
+  {
+    "id": "id_3.7",
+    "year": 2016,
+    "numerator": 1070.0,
+    "denominator": 729478.0
+  },
+  {
+    "id": "id_3.8",
+    "year": 2016,
+    "numerator": 1734.0,
+    "denominator": 633818.0
+  },
+  {
+    "id": "id_3.9",
+    "year": 2016,
+    "numerator": 1477.0,
+    "denominator": 443982.0
+  },
+  {
+    "id": "id_3.37",
+    "year": 2024,
+    "numerator": 5647.0,
+    "denominator": 2326414.5
+  },
+  {
+    "id": "id_3.39",
+    "year": 2014,
+    "numerator": 407.0,
+    "denominator": 2418669.0
+  },
+  {
+    "id": "id_3.39",
+    "year": 2015,
+    "numerator": 352.0,
+    "denominator": 2416463.0
+  },
+  {
+    "id": "id_3.39",
+    "year": 2016,
+    "numerator": 315.0,
+    "denominator": 2414025.0
+  },
+  {
+    "id": "id_3.39",
+    "year": 2020,
+    "numerator": 294.0,
+    "denominator": 2388558.0
+  },
+  {
+    "id": "id_3.39",
+    "year": 2021,
+    "numerator": 295.0,
+    "denominator": 2372103.0
+  },
+  {
+    "id": "id_3.39",
+    "year": 2022,
+    "numerator": 317.0,
+    "denominator": 2353903.5
+  },
+  {
+    "id": "id_3.39",
+    "year": 2023,
+    "numerator": 361.0,
+    "denominator": 2337448.5
+  },
+  {
+    "id": "id_3.39",
+    "year": 2024,
+    "numerator": 327.0,
+    "denominator": 2326414.5
+  },
+  {
+    "id": "id_3.40",
+    "year": 2024,
+    "numerator": 521.0,
+    "denominator": 2326414.5
+  },
+  {
+    "id": "id_3.41",
+    "year": 2024,
+    "numerator": 512.0,
+    "denominator": 2326414.5
+  },
+  {
+    "id": "id_3.42",
+    "year": 2024,
+    "numerator": 558.0,
+    "denominator": 2326414.5
+  },
+  {
+    "id": "id_3.43",
+    "year": 2024,
+    "numerator": 4384.0,
+    "denominator": 2326414.5
+  },
+  {
+    "id": "id_3.44",
+    "year": 2024,
+    "numerator": 705.0,
+    "denominator": 2326414.5
+  },
+  {
+    "id": "id_4.24",
+    "year": 2014,
+    "numerator": 8616.0,
+    "denominator": 467143.0
+  },
+  {
+    "id": "id_4.24",
+    "year": 2024,
+    "numerator": 6968.0
+  },
+  {
+    "id": "id_4.25",
+    "year": 2014,
+    "numerator": 2194.0,
+    "denominator": 73815.0
+  },
+  {
+    "id": "id_4.25",
+    "year": 2024,
+    "numerator": 1914.0
+  },
+  {
+    "id": "id_4.26",
+    "year": 2014,
+    "numerator": 905.0,
+    "denominator": 52167.0
+  },
+  {
+    "id": "id_4.26",
+    "year": 2024,
+    "numerator": 838.0
+  },
+  {
+    "id": "id_4.27",
+    "year": 2014,
+    "numerator": 7761.0,
+    "denominator": 761243.0
+  },
+  {
+    "id": "id_4.27",
+    "year": 2024,
+    "numerator": 5132.0
+  },
+  {
+    "id": "id_4.28",
+    "year": 2014,
+    "numerator": 7362.0,
+    "denominator": 644230.0
+  },
+  {
+    "id": "id_4.28",
+    "year": 2024,
+    "numerator": 7006.0
+  },
+  {
+    "id": "id_4.29",
+    "year": 2014,
+    "numerator": 3722.0,
+    "denominator": 420071.0
+  },
+  {
+    "id": "id_4.29",
+    "year": 2024,
+    "numerator": 5052.0
+  },
+  {
+    "id": "id_4.30",
+    "year": 2014,
+    "numerator": 6605.0,
+    "denominator": 467143.0
+  },
+  {
+    "id": "id_4.30",
+    "year": 2024,
+    "numerator": 5489.0
+  },
+  {
+    "id": "id_4.31",
+    "year": 2014,
+    "numerator": 3290.0,
+    "denominator": 73815.0
+  },
+  {
+    "id": "id_4.31",
+    "year": 2024,
+    "numerator": 2575.0
+  },
+  {
+    "id": "id_4.32",
+    "year": 2014,
+    "numerator": 2316.0,
+    "denominator": 52167.0
+  },
+  {
+    "id": "id_4.32",
+    "year": 2024,
+    "numerator": 1984.0
+  },
+  {
+    "id": "id_4.33",
+    "year": 2014,
+    "numerator": 9205.0,
+    "denominator": 761243.0
+  },
+  {
+    "id": "id_4.33",
+    "year": 2024,
+    "numerator": 7998.0
+  },
+  {
+    "id": "id_4.34",
+    "year": 2014,
+    "numerator": 3763.0,
+    "denominator": 644230.0
+  },
+  {
+    "id": "id_4.34",
+    "year": 2024,
+    "numerator": 4364.0
+  },
+  {
+    "id": "id_4.35",
+    "year": 2014,
+    "numerator": 589.0,
+    "denominator": 420071.0
+  },
+  {
+    "id": "id_4.35",
+    "year": 2024,
+    "numerator": 944.0
+  },
+  {
+    "id": "id_3.11",
+    "year": 2017,
+    "numerator": 8167.0
+  },
+  {
+    "id": "id_3.1",
+    "year": 2017,
+    "numerator": 3899.0
+  },
+  {
+    "id": "id_4.44",
+    "year": 2019,
+    "numerator": 9442.0
+  },
+  {
+    "id": "id_5.3",
+    "year": 2019,
+    "numerator": 80.0,
+    "denominator": 35798.0
+  }
+]

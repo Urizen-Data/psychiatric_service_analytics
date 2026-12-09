@@ -28,6 +28,7 @@ IND_FACT_CSV = os.path.join(PREPARED, "indicators_2013_2024.csv")
 IND_REFERENCE = os.path.join(PREPARED, "indicator_reference.csv")
 IND_FORECAST = os.path.join(PREPARED, "indicators_forecast_2030.csv")
 IND_VAL = os.path.join(PREPARED, "indicators_forecast_validation.csv")
+IND_COVERAGE = os.path.join(PREPARED, "indicators_forecast_interval_coverage.csv")
 IND_CELLS = os.path.join(PREPARED, "indicators_cell_models.csv")
 
 SZZ_POP = os.path.join(PREPARED, "szz_population_forecast_2030.csv")

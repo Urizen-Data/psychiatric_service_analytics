@@ -5,7 +5,7 @@
 
 Извлекает таблицы 4.1–4.6 (2012–2025) в длинный формат для карт и дашборда
 (Tableau). Это ФАКТ-данные СЗЗ; прогноз добавляется расчётным слоем
-(calculations/forecast_szz.py) и сливается в витрины (merge_marts.py).
+(calculations/forecast.py → forecast_szz) и сливается в витрины (merge_marts.py).
 
 Выход (data/marts):
   psychiatry_russia.csv    — Россия в целом (временные ряды)

@@ -24,6 +24,5 @@ row_values:
 list:
 	python calculations/main.py list
 
-# Верификация рефакторинга: baseline/ vs output_new/
 verify:
-	python calculations/verify_refactor.py
+	python calculations/verify_review.py

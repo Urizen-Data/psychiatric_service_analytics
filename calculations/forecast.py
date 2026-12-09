@@ -20,9 +20,10 @@ import pandas as pd
 """
 Общие модели прогноза (для forecast_population / forecast_indicators / forecast_szz).
 
-Только трендовые модели — плоское «последнее значение» намеренно исключено: на
-коротких шумных рядах оно формально выигрывает по MAE, но даёт бесполезный
-«ровный» прогноз, игнорирующий тренд.
+Трендовые модели («линейный»/«робастный») выбираются по walk-forward. Плоское
+«последнее значение» (naive) присутствует как ОРИЕНТИР: его MAE считается и
+выводится в отчёт рядом с трендовыми, чтобы было видно, где тренд его обгоняет
+(ревью п.7). Naive не участвует в выборе финальной модели.
 
 Тренд оценивается по последним N годам, N подбирается по walk-forward из WINDOWS.
 """
@@ -34,6 +35,8 @@ REV_N = 10  # окно «типичного уровня» (медиана по�
 WINDOWS = [5, 6, 7, 8, None]  # None = весь ряд (мин. окно 5 лет: психиатрия инертна, короткие окна переобучаются)
 
 MODEL_NAMES = {"linear": "линейный", "robust": "робастный"}
+
+NAIVE = ("naive", None)  # ориентир «последнее значение» (в выборе не участвует)
 
 
 def _pts(years, values, n):
@@ -94,6 +97,8 @@ def candidates():
 
 
 def label(key):
+    if key == NAIVE:
+        return "последнее значение (naive)"
     kind, n = key
     w = "весь ряд" if n is None else f"{n} лет"
     return f"{MODEL_NAMES[kind]} ({w})"
@@ -121,6 +126,24 @@ def _walk_forward(years, values, horizon, reversion=True):
             for c, hs in err.items() if any(hs[h] for h in hs)}
 
 
+def _naive_mae(years, values, horizon):
+    """Средняя |последнее значение − факт| по walk-forward (ориентир naive)."""
+    pts = [(int(t), float(v)) for t, v in zip(years, values) if pd.notna(v)]
+    if len(pts) < 2:
+        return np.nan
+    data = dict(pts)
+    ts = sorted(data)
+    errs = []
+    for S in ts:
+        tr = [t for t in ts if t <= S]
+        te = [t for t in ts if S < t <= S + horizon]
+        if not tr or not te:
+            continue
+        last = data[tr[-1]]
+        errs.extend(abs(last - data[ty]) for ty in te)
+    return float(np.mean(errs)) if errs else np.nan
+
+
 def _sigma(years, values, horizon, key, reversion=True):
     """RMSE по горизонтам выбранной модели (для прогнозных интервалов)."""
     pts = [(int(t), v) for t, v in zip(years, values) if pd.notna(v)]
@@ -141,11 +164,16 @@ def _sigma(years, values, horizon, key, reversion=True):
 
 
 def select_model(years, values, horizon, reversion=True):
-    """Выбор лучшей пары (вид, окно) по walk-forward (без ограничений)."""
+    """Выбор лучшей пары (вид, окно) по walk-forward (без ограничений).
+
+    В возвращаемый `mae` добавляется ориентир NAIVE (для отчёта), но он
+    не участвует в выборе финальной модели.
+    """
     mae = _walk_forward(years, values, horizon, reversion)
     if not mae:
         return None, {}, mae
-    best = min(mae, key=lambda c: mae[c])
+    mae[NAIVE] = _naive_mae(years, values, horizon)
+    best = min((c for c in mae if c != NAIVE), key=lambda c: mae[c])
     return best, _sigma(years, values, horizon, best, reversion), mae
 
 
@@ -170,7 +198,8 @@ def forecast_series(years, values, target, horizon, lower=0.0, upper=None, rever
     mae = _walk_forward(years, values, horizon, reversion)
     if not mae:
         return [np.nan] * len(target), None, {}, mae
-    cands = list(mae.keys())
+    mae[NAIVE] = _naive_mae(years, values, horizon)
+    cands = [c for c in mae if c != NAIVE]
     fcs = {c: build_model(*c, reversion=reversion)(list(years), list(values), target) for c in cands}
     valid = [c for c in cands if all(_in_bounds(v, lower, upper) for v in fcs[c])]
     pool = valid if valid else cands
@@ -482,6 +511,7 @@ FORM30_DIR = os.path.join(BASE, "data", "processed", "form_30_long")
 REFERENCE = os.path.join(PREPARED, "indicator_reference.csv")
 FORECAST = os.path.join(PREPARED, "indicators_forecast_2030.csv")
 VALIDATION = os.path.join(PREPARED, "indicators_forecast_validation.csv")
+INTERVAL_COVERAGE = os.path.join(PREPARED, "indicators_forecast_interval_coverage.csv")
 
 FORECAST_YEARS = [2025, 2026, 2027, 2028, 2029, 2030]
 HORIZON = 6
@@ -490,17 +520,6 @@ CELL_RE = re.compile(r"форма\s*(\d+)\s*,\s*табл\.\s*(\d+)\s*,\s*(?:ст
 POP_RE = re.compile(r"Среднегодовая численность[^*/]*")
 IND_RE = re.compile(r"[Пп]оказатель\s*([\d.]+)")
 PART_MARK = re.compile(r"^[А-Я]\)")
-
-# форма 30: маппинг строк по названию (номера строк менялись)
-F30_ENTITY = {
-    (3100, "37"): "психиатрические для взрослых",
-    (3100, "38"): "психиатрические для детей",
-    (1100, "67"): "психиатры",
-    (1100, "68"): "из них участковые",
-}
-
-# 2018/2020: в форме 30 табл.3100 сдвиг граф («умерло» 13→14, «койко-дни» 15→17)
-COL_SHIFT_F30_3100 = {2018: {"13": "14", "15": "17"}, 2020: {"13": "14", "15": "17"}}
 
 # частоты на 100, где числитель — поток за год, знаменатель — запас (НЕ доли)
 NOT_PROPORTION = {"id_7.2", "id_7.3", "id_7.4", "id_7.5", "id_7.8"}
@@ -568,127 +587,18 @@ def safe_eval(expr):
 # ------------------------- модели рядов (в forecast_models.py) -------------
 
 
-def build_row_map_2013(c):
-    """Сопоставление строк форм 10/36 за 2013 с нумерацией 2014+.
-
-    В 2013 году нумерация строк в формах отличалась (например, «умственная
-    отсталость» — стр.22, ПРНХ — стр.14 вместо 24/15). Сверяем по связке
-    ICD-10 + наименование (entity_name) без приписки «сумма строк …»; имя —
-    запасной ключ только при уникальности.
-    Возвращает {(form, table, row_2014) -> row_2013} для сдвинутых строк.
-    """
-    def _norm(s):
-        s = str(s).lower().replace("ё", "е")
-        s = re.sub(r"[^a-zа-я0-9 ]", " ", s)
-        return re.sub(r"\s+", " ", s).strip()
-
-    def _key(s):
-        return re.sub(r"сумма строк.*$", "", _norm(s)).strip()
-
-    def _icd(v):
-        v = _norm(v)
-        if not v or v.startswith("сумма") or v == "nan":
-            return ""
-        return v
-
-    ref = c[c.year >= 2014]
-    sub = c[c.year == 2013]
-    canon = {}
-    for (f, t, r), grp in ref.groupby(["form_number", "table_code", "row_number"]):
-        icds = [x for x in grp.icd10.map(_icd) if x]
-        icd = pd.Series(icds).mode().iloc[0] if icds else ""
-        name = grp.entity_name.astype(str).map(_key).mode().iloc[0]
-        canon[(int(f), str(t), str(r))] = (icd, name)
-    tup13 = {}
-    name13 = {}
-    for (f, t), grp in sub.groupby(["form_number", "table_code"]):
-        tm = {}
-        nm = {}
-        for rn, g in grp.groupby("row_number"):
-            icd = _icd(g.icd10.iloc[0])
-            name = _key(g.entity_name.iloc[0])
-            tm.setdefault((icd, name), str(rn))
-            nm.setdefault(name, []).append(str(rn))
-        tup13[(int(f), str(t))] = tm
-        name13[(int(f), str(t))] = nm
-    out = {}
-    for (f, t, r), (icd, name) in canon.items():
-        r13 = tup13.get((f, t), {}).get((icd, name))
-        if r13 is None:
-            rows = name13.get((f, t), {}).get(name, [])
-            if len(rows) == 1:
-                r13 = rows[0]
-        if r13 is not None and r13 != r:
-            out[(f, t, r)] = r13
-    return out
-
-
 # ---------------------- загрузка ячеек форм ----------------------
 def load_cell_lookup():
-    c = pd.read_csv(FORMS_1036)
-    c["form_number"] = c.form_number.astype(int)
-    c["year"] = c.year.astype(int)
-    c["table_code"] = c.table_code.astype(str).str.strip()
-    c["row_number"] = c.row_number.astype(str).str.strip()
-    c["column_number"] = c.column_number.astype(str).str.strip()
-    c = c.drop_duplicates(subset=["form_number", "year", "table_code", "row_number", "column_number"])
-    c_idx = c.set_index(["form_number", "year", "table_code", "row_number", "column_number"])["value_num"]
+    """Возвращает функцию чтения значения ячейки по ссылке форма/табл/стр/гр.
 
-    ROW_2013 = build_row_map_2013(c)
-
-    # 2023–2024: в форму 36 добавлена графа «дети, проживающие в ДДИ», из-за чего
-    # последующие графы сдвинулись на +1 (сверка по metric_name). Маппинг граф,
-    # используемых в формулах (нумерация 2014–2022), -> фактическая графа 2023/2024.
-    COL_SHIFT_2023 = {
-        ("2100", "8"): "9",
-        ("2100", "9"): "10",
-        ("2100", "10"): "11",
-        ("2110", "10"): "11",
-        ("2180", "7"): "8",
-        ("2300", "10"): "11",
-        ("2300", "11"): "12",
-    }
-
-    # Парсер по-разному нумерует графы табл.2120/2150: в 2020/2022/2023 (xlsx) графы
-    # начинаются с 3, в остальные годы — с 1. Формулы используют 1-базовую нумерацию,
-    # поэтому для этих лет нужен сдвиг +2 (сверка по metric_name).
-    COL_OFFSET_2120_2150 = {2020: 2, 2022: 2, 2023: 2}
-
-    f30 = pd.concat([pd.read_excel(f) for f in glob.glob(os.path.join(FORM30_DIR, "*.xlsx"))],
-                    ignore_index=True)
-    f30["form_number"] = f30.form_number.astype(int)
-    f30["year"] = f30.year.astype(int)
-    f30["table_code"] = f30.table_code.astype(str).str.strip()
-    f30["row_number"] = f30.row_number.astype(str).str.strip()
-    f30["column_number"] = f30.column_number.astype(str).str.strip()
-    f30 = f30.drop_duplicates(subset=["form_number", "year", "table_code", "row_number", "column_number"])
-    f30["entity_l"] = f30.entity_name.astype(str).str.strip().str.lower()
+    Общий механизм — cells.make_cell_resolver() (единое правило для расчёта,
+    прогноза и расшифровки).
+    """
+    from cells import make_cell_resolver
+    resolve = make_cell_resolver()
 
     def cell(form, table, row, col, year):
-        if form == 30:
-            ent = F30_ENTITY.get((int(table), str(row)))
-            if ent:
-                # 2018/2020: сдвиг граф табл.3100 («умерло» 13→14, «койко-дни» 15→17)
-                if int(table) == 3100 and year in COL_SHIFT_F30_3100:
-                    col = COL_SHIFT_F30_3100[year].get(str(col), col)
-                sub = f30[(f30.table_code == str(table)) & (f30.year == year) &
-                          (f30.entity_l == ent) & (f30.column_number == str(col))]
-                if len(sub):
-                    return float(sub.value_num.iloc[0])
-            return np.nan
-        # 2013: нумерация строк форм 10/36 отличалась от 2014+ — подставляем верную строку
-        if year == 2013 and form in (10, 36):
-            row = ROW_2013.get((int(form), str(table), str(row)), row)
-        # 2023/2024: в форме 36 добавлена графа «дети ДДИ» — сдвиг последующих граф
-        if year in (2023, 2024) and form == 36:
-            col = COL_SHIFT_2023.get((str(table), str(col)), col)
-        # табл.2120/2150: парсер в 2020/2022/2023 нумерует графы с 3 — сдвиг +2
-        if form == 36 and str(table) in ("2120", "2150") and year in COL_OFFSET_2120_2150:
-            col = str(int(col) + COL_OFFSET_2120_2150[year])
-        try:
-            return float(c_idx.loc[(form, year, str(table), str(row), str(col))])
-        except KeyError:
-            return np.nan
+        return resolve(form, table, row, col, year)["value"]
 
     return cell
 
@@ -906,6 +816,112 @@ def forecast_indicators():
             return str(v) if pd.notna(v) else "nan"
         return safe_eval(CELL_RE.sub(rc, expr))
 
+    # ---- цепочка преобразований (баланс + согласование + доли) для backtest ----
+    K_CLIP_IO = (0.005, 0.20)
+    _prim_ids = sorted(r["id"] for r in refs if r["id"].startswith("id_3."))
+    _ref_ids = {r["id"] for r in refs}
+    _pairs = [("id_2.1", "id_2.2")] + [
+        (p, p.replace("id_3.", "id_4.")) for p in _prim_ids if p.replace("id_3.", "id_4.") in _ref_ids]
+    _scale_by_id = {r["id"]: r["scale"] for r in refs}
+    reconcile_sets = [
+        ("id_2.1", ["id_3.1", "id_3.2"]),
+        ("id_2.1", [f"id_3.{i}" for i in range(4, 10)]),
+        ("id_2.1", ["id_3.11", "id_3.12"]),
+        ("id_2.1", ["id_3.13", "id_3.14", "id_3.15"]),
+        ("id_2.2", ["id_4.1", "id_4.2"]),
+        ("id_2.2", [f"id_4.{i}" for i in range(4, 10)]),
+        ("id_2.2", ["id_4.11", "id_4.12"]),
+        ("id_2.2", ["id_4.13", "id_4.14", "id_4.15"]),
+    ]
+
+    def _norm_expr(expr):
+        return re.sub(r"\s+", "", str(expr))
+
+    def _balance_pairs_up_to(fact_end):
+        out = []
+        for prim_id, obsh_id in _pairs:
+            prim_ref = next((r for r in refs if r["id"] == prim_id), None)
+            obsh_ref = next((r for r in refs if r["id"] == obsh_id), None)
+            if prim_ref is None or obsh_ref is None:
+                continue
+            if obsh_ref["den_type"] != "population" or not obsh_ref["num_expr"] or not prim_ref["num_expr"]:
+                continue
+            ys = [y for y in fact_years if y <= fact_end]
+            pn = [eval_expr(prim_ref["num_expr"], y) for y in ys]
+            on = [eval_expr(obsh_ref["num_expr"], y) for y in ys]
+            ks = [pn[i] / on[i - 1] for i in range(1, len(ys))
+                  if pd.notna(pn[i]) and pd.notna(on[i - 1]) and on[i - 1] > 0 and pn[i] > 0]
+            if not ks or pd.isna(on[-1]):
+                continue
+            k = float(np.clip(np.median(ks[-5:]), *K_CLIP_IO))
+            out.append((prim_id, obsh_id, k, on[-1], obsh_ref["scale"]))
+        return out
+
+    def apply_chain(fc, years, b_pairs):
+        for prim_id, obsh_id, k, on_start, obsh_scale in b_pairs:
+            prim_num = fc[fc.id == prim_id].set_index("year")["numerator"].to_dict()
+            o = on_start
+            for y in years:
+                p = prim_num.get(y, np.nan)
+                if pd.isna(p):
+                    continue
+                o = o * (1 - k) + max(0.0, p)
+                mask = (fc.id == obsh_id) & (fc.year == y)
+                if not mask.any():
+                    continue
+                den = fc.loc[mask, "denominator"].iloc[0]
+                ind = o / den * obsh_scale if (pd.notna(den) and den) else np.nan
+                fc.loc[mask, "numerator"] = max(0.0, o)
+                fc.loc[mask, "indicator"] = ind
+        for total_id, part_ids in reconcile_sets:
+            for y in years:
+                total = fc[(fc.id == total_id) & (fc.year == y)]
+                if total.empty or pd.isna(total.numerator.iloc[0]):
+                    continue
+                total_num = total.numerator.iloc[0]
+                parts = fc[(fc.id.isin(part_ids)) & (fc.year == y)]
+                if parts.empty or parts.numerator.isna().any():
+                    continue
+                s = parts.numerator.sum()
+                if pd.isna(s) or s <= 0:
+                    continue
+                f = total_num / s
+                for eid in part_ids:
+                    mask = (fc.id == eid) & (fc.year == y)
+                    if not mask.any() or pd.isna(fc.loc[mask, "numerator"].iloc[0]):
+                        continue
+                    num = fc.loc[mask, "numerator"].iloc[0] * f
+                    den = fc.loc[mask, "denominator"].iloc[0]
+                    sc = _scale_by_id.get(eid, 1)
+                    ind = num / den * sc if (pd.notna(den) and den) else np.nan
+                    fc.loc[mask, "numerator"] = num
+                    fc.loc[mask, "indicator"] = ind
+        num_by_expr = {}
+        for ref in refs:
+            if ref["den_type"] == "population" and ref["num_expr"]:
+                m = fc[fc.id == ref["id"]].set_index("year")["numerator"].to_dict()
+                num_by_expr.setdefault(_norm_expr(ref["num_expr"]), {}).update(m)
+        for ref in refs:
+            if not (ref["is_proportion"] and ref["den_type"] == "cell"):
+                continue
+            part = num_by_expr.get(_norm_expr(ref["num_expr"]))
+            whole = num_by_expr.get(_norm_expr(ref["den_expr"]))
+            if not part or not whole:
+                continue
+            for y in years:
+                pv = part.get(y, np.nan)
+                wv = whole.get(y, np.nan)
+                if pd.isna(pv) or pd.isna(wv) or wv == 0:
+                    continue
+                if ref["is_proportion"] and pv > wv:
+                    pv = wv
+                ind = pv / wv * ref["scale"]
+                m2 = (fc.id == ref["id"]) & (fc.year == y)
+                fc.loc[m2, "numerator"] = pv
+                fc.loc[m2, "denominator"] = wv
+                fc.loc[m2, "indicator"] = ind
+        return fc
+
     starts = [2017, 2018, 2019, 2020, 2021]
     # прогноз ячеек для каждой точки старта (один раз, не на каждый показатель)
     cells_by_start = {}
@@ -918,40 +934,65 @@ def forecast_indicators():
             cells_S[key] = fc or {}
         cells_by_start[S] = cells_S
 
-    sigma_by_id = {}
-    val_rows = []
-    for ref in refs:
-        if ref["den_type"] == "indicator":
-            continue
-        eid = ref["id"]
-        errs_chain, errs_base = [], []
-        errs_h = {h: [] for h in range(1, HORIZON + 1)}
-        for S in starts:
-            cells_S = cells_by_start[S]
-            test_years = [y for y in range(S + 1, min(S + HORIZON, 2024) + 1)]
+    # backtest полной цепочки: для каждой точки старта строим прогноз и применяем
+    # баланс + согласование + доли, затем сравниваем итог с фактом (ревью п.8).
+    chain_err = {ref["id"]: {"errs": [], "h": {h: [] for h in range(1, HORIZON + 1)}}
+                 for ref in refs if ref["den_type"] != "indicator"}
+    for S in starts:
+        cells_S = cells_by_start[S]
+        test_years = [y for y in range(S + 1, min(S + HORIZON, 2024) + 1)]
+        b_pairs = _balance_pairs_up_to(S)
+        base_rows = []
+        for ref in refs:
+            if ref["den_type"] == "indicator":
+                continue
             for y in test_years:
-                if (eid, y) not in fact_ind or pd.isna(fact_ind[(eid, y)]):
-                    continue
                 num = eval_expr_cells(ref["num_expr"], y, cells_S) if ref["num_expr"] else np.nan
                 if pd.notna(num):
                     num = max(0.0, num)
                 if ref["den_type"] == "population":
-                    den = fact_den.get((eid, y), np.nan)
+                    den = fact_den.get((ref["id"], y), np.nan)
                 elif ref["den_type"] == "cell":
                     den = eval_expr_cells(ref["den_expr"], y, cells_S)
                 else:
                     den = np.nan
                 if ref["is_proportion"] and pd.notna(num) and pd.notna(den):
                     num = min(num, den)
-                pred = num / den * ref["scale"] if (pd.notna(num) and pd.notna(den) and den != 0) else np.nan
-                if pd.notna(pred):
-                    errs_chain.append(abs(pred - fact_ind[(eid, y)]))
-                    errs_h[y - S].append(fact_ind[(eid, y)] - pred)
+                ind = num / den * ref["scale"] if (pd.notna(num) and pd.notna(den) and den != 0) else np.nan
+                base_rows.append(dict(id=ref["id"], year=y, numerator=num, denominator=den,
+                                      indicator=ind, scale=ref["scale"],
+                                      is_proportion=ref["is_proportion"], den_type=ref["den_type"]))
+        fc_S = apply_chain(pd.DataFrame(base_rows), test_years, b_pairs)
+        for eid, st in chain_err.items():
+            for y in test_years:
+                if (eid, y) not in fact_ind or pd.isna(fact_ind[(eid, y)]):
+                    continue
+                r = fc_S[(fc_S.id == eid) & (fc_S.year == y)]
+                if r.empty or pd.isna(r.indicator.iloc[0]):
+                    continue
+                pred = r.indicator.iloc[0]
+                st["errs"].append(abs(pred - fact_ind[(eid, y)]))
+                st["h"][y - S].append(fact_ind[(eid, y)] - pred)
+
+    sigma_by_id = {}
+    val_rows = []
+    for ref in refs:
+        if ref["den_type"] == "indicator":
+            continue
+        eid = ref["id"]
+        st = chain_err[eid]
+        errs_chain = st["errs"]
+        errs_base = []
+        for S in starts:
+            test_years = [y for y in range(S + 1, min(S + HORIZON, 2024) + 1)]
+            for y in test_years:
+                if (eid, y) not in fact_ind or pd.isna(fact_ind[(eid, y)]):
+                    continue
                 hist_ind = [fact_ind[(eid, yy)] for yy in range(2013, S + 1)
                             if (eid, yy) in fact_ind and pd.notna(fact_ind[(eid, yy)])]
                 if hist_ind:
                     errs_base.append(abs(hist_ind[-1] - fact_ind[(eid, y)]))
-        sigma_by_id[eid] = {h: float(np.sqrt(np.mean(np.square(r)))) for h, r in errs_h.items() if len(r) >= 2}
+        sigma_by_id[eid] = {h: float(np.sqrt(np.mean(np.square(r)))) for h, r in st["h"].items() if len(r) >= 2}
         name = meta.loc[meta.id == eid, "name"]
         name = name.iloc[0] if len(name) else ""
         val_rows.append(dict(id=eid, name=name, scale=ref["scale"], den_type=ref["den_type"],
@@ -963,6 +1004,7 @@ def forecast_indicators():
 
     # --- интервалы для «прямых» показателей (ячейки недоступны): walk-forward по самому ряду ---
     direct_ids = set(fcdf[fcdf.den_type == "direct"].id)
+    direct_resid = {}
     for eid in direct_ids:
         hist = [(y, fact_ind[(eid, y)]) for y in fact_years
                 if (eid, y) in fact_ind and pd.notna(fact_ind[(eid, y)])]
@@ -976,7 +1018,43 @@ def forecast_indicators():
             for ty, v in hist:
                 if S < ty <= S + HORIZON and ty <= 2024 and ty in fc and pd.notna(fc[ty]):
                     errs_h[ty - S].append(v - fc[ty])
+        direct_resid[eid] = errs_h
         sigma_by_id[eid] = {h: float(np.sqrt(np.mean(np.square(r)))) for h, r in errs_h.items() if len(r) >= 2}
+
+    # --- покрытие 95% интервалов по горизонтам (ревью п.9) ---
+    # Интервалы строятся как прогноз ± 1.96·RMSE(горизонт). Проверяем фактическое
+    # покрытие на финальном итоге: доля остатков внутри ±1.96·σ, выше и ниже,
+    # и медианную полуширину интервала по каждому горизонту.
+    resid_src = {eid: dict(st["h"]) for eid, st in chain_err.items()}
+    for eid, errs_h in direct_resid.items():
+        resid_src[eid] = errs_h
+
+    cov_rows = []
+    for h in range(1, HORIZON + 1):
+        inside = above = below = 0
+        halfw = []
+        for eid, sig_h in sigma_by_id.items():
+            sig = sig_h.get(h)
+            rs = resid_src.get(eid, {}).get(h, [])
+            if not sig or sig <= 0 or not rs:
+                continue
+            for r in rs:
+                if abs(r) <= 1.96 * sig:
+                    inside += 1
+                elif r > 0:
+                    above += 1
+                else:
+                    below += 1
+                halfw.append(1.96 * sig)
+        n = inside + above + below
+        cov_rows.append(dict(
+            horizon=h, n=n, inside=inside, above=above, below=below,
+            coverage=round(100.0 * inside / n, 1) if n else None,
+            median_halfwidth=round(float(np.median(halfw)), 3) if halfw else None))
+    covdf = pd.DataFrame(cov_rows)
+    covdf.to_csv(INTERVAL_COVERAGE, index=False, encoding="utf-8-sig")
+    print("покрытие 95% интервалов по горизонтам (финальный итог):")
+    print(covdf.to_string(index=False))
 
     # --- интервалы в выходную таблицу (95% = ±1.96·RMSE по горизонту) ---
     def interval(row):
@@ -1010,7 +1088,13 @@ def forecast_indicators():
 
     # ---------- балансовая модель: общая = f(первичная) ----------
     # Согласованность контингента: контингент[t] = контингент[t-1]·(1-k) + впервые[t].
-    # Применяется к интенсивным показателям (числитель = число случаев), k = медиана(ПЗ/ОЗ).
+    # Применяется к интенсивным показателям (числитель = число случаев).
+    # k (доля выбытия) оценивается как медиана(впервые[t]/контингент[t-1]) за последние 5 лет.
+    # Это «коэффициент обновления», а не прямое измерение выбытия: в стационарном ряду приток
+    # равен оттоку, поэтому впервые/контингент = доля выбытия; при росте фактическое выбытие
+    # выше на (контингент[t-1] − контингент[t])/контингент[t-1]. Рекурсия каждый год добавляет
+    # приток впервые[t], поэтому тренд сохраняется; K_CLIP_IO обрезает выбросы (0.5%–20%).
+    # Применимость проверяется backtest-ом полной цепочки (ревью п.8).
     K_CLIP_IO = (0.005, 0.20)  # у ИО первичная включает ДН+КЛП, оборот выше, чем в СЗЗ
     ref_ids = {r["id"] for r in refs}
     prim_ids = sorted(r["id"] for r in refs if r["id"].startswith("id_3."))
@@ -1053,19 +1137,38 @@ def forecast_indicators():
         n_bal += 1
     print(f"баланс «первичная -> общая»: применён к {n_bal} парам показателей")
 
-    # ---------- согласование: сумма нозологий (ПИСС+ПРНХ+УО) = всего (общая) ----------
+    # ---------- согласование итогов по разрезам (п.3) ----------
+    # Полные непересекающиеся разрезы должны в сумме давать общий итог. После
+    # балансовой модели части (пол/возраст/город-село/нозологии) расходятся с итогом,
+    # т.к. прогнозировались и корректировались отдельно (ревью п.3: 70 085 vs
+    # 70 168 / 69 791 / 69 987). Масштабируем части пропорционально так, чтобы
+    # сумма = итогу (для первичной и общей заболеваемости).
     scale_by_id = {r["id"]: r["scale"] for r in refs}
-    nosology_parts = ["id_4.13", "id_4.14", "id_4.15"]
-    for y in FORECAST_YEARS:
-        total = fcdf[(fcdf.id == "id_2.2") & (fcdf.year == y)]
-        if total.empty:
-            continue
-        total_num = total.numerator.iloc[0]
-        parts = fcdf[(fcdf.id.isin(nosology_parts)) & (fcdf.year == y)]
-        s = parts.numerator.sum()
-        if pd.notna(total_num) and pd.notna(s) and s > 0:
+    reconcile_sets = [
+        ("id_2.1", ["id_3.1", "id_3.2"]),
+        ("id_2.1", [f"id_3.{i}" for i in range(4, 10)]),
+        ("id_2.1", ["id_3.11", "id_3.12"]),
+        ("id_2.1", ["id_3.13", "id_3.14", "id_3.15"]),
+        ("id_2.2", ["id_4.1", "id_4.2"]),
+        ("id_2.2", [f"id_4.{i}" for i in range(4, 10)]),
+        ("id_2.2", ["id_4.11", "id_4.12"]),
+        ("id_2.2", ["id_4.13", "id_4.14", "id_4.15"]),
+    ]
+    n_recon = 0
+    for total_id, part_ids in reconcile_sets:
+        for y in FORECAST_YEARS:
+            total = fcdf[(fcdf.id == total_id) & (fcdf.year == y)]
+            if total.empty or pd.isna(total.numerator.iloc[0]):
+                continue
+            total_num = total.numerator.iloc[0]
+            parts = fcdf[(fcdf.id.isin(part_ids)) & (fcdf.year == y)]
+            if parts.empty or parts.numerator.isna().any():
+                continue  # согласуем только при наличии всех частей
+            s = parts.numerator.sum()
+            if pd.isna(s) or s <= 0:
+                continue
             f = total_num / s
-            for eid in nosology_parts:
+            for eid in part_ids:
                 mask = (fcdf.id == eid) & (fcdf.year == y)
                 if not mask.any() or pd.isna(fcdf.loc[mask, "numerator"].iloc[0]):
                     continue
@@ -1075,6 +1178,60 @@ def forecast_indicators():
                 ind = num / den * sc if (pd.notna(den) and den) else np.nan
                 fcdf.loc[mask, "numerator"] = num
                 fcdf.loc[mask, "indicator"] = ind
+                fcdf.loc[mask, "lo"] = np.nan
+                fcdf.loc[mask, "hi"] = np.nan
+                fcdf.loc[mask, "forecast_model"] = "согласование (разрезы)"
+                n_recon += 1
+    print(f"согласование разрезов: {n_recon} правок")
+
+    # ---------- пересчёт долей (структур) из окончательных числителей ----------
+    # После балансовой модели и согласования числители «общей» заболеваемости
+    # (id_2.2, id_4.*) изменились. Доли/структуры (is_proportion) считались в
+    # основном цикле из сырых ячеек и теперь расходятся с итогами (ревью п.2:
+    # «доля мужчин 60,1% против 41018/70085 = 58,5%»). Пересчитываем их из
+    # окончательных числителей составляющих, чтобы доля воспроизводилась из итогов.
+    def _norm(expr):
+        return re.sub(r"\s+", "", str(expr))
+
+    num_by_expr = {}
+    for ref in refs:
+        if ref["den_type"] == "population" and ref["num_expr"]:
+            m = fcdf[fcdf.id == ref["id"]].set_index("year")["numerator"].to_dict()
+            num_by_expr.setdefault(_norm(ref["num_expr"]), {}).update(m)
+
+    n_recomp = 0
+    for ref in refs:
+        if not (ref["is_proportion"] and ref["den_type"] == "cell"):
+            continue
+        part = num_by_expr.get(_norm(ref["num_expr"]))
+        whole = num_by_expr.get(_norm(ref["den_expr"]))
+        if not part or not whole:
+            continue
+        for y in FORECAST_YEARS:
+            pv = part.get(y, np.nan)
+            wv = whole.get(y, np.nan)
+            if pd.isna(pv) or pd.isna(wv) or wv == 0:
+                continue
+            if ref["is_proportion"] and pv > wv:
+                pv = wv  # доля части в целом не превышает 100%
+            ind = pv / wv * ref["scale"]
+            m2 = (fcdf.id == ref["id"]) & (fcdf.year == y)
+            fcdf.loc[m2, "numerator"] = pv
+            fcdf.loc[m2, "denominator"] = wv
+            fcdf.loc[m2, "indicator"] = ind
+            fcdf.loc[m2, "lo"] = np.nan
+            fcdf.loc[m2, "hi"] = np.nan
+            fcdf.loc[m2, "forecast_model"] = "доля (из итогов)"
+            n_recomp += 1
+    print(f"пересчёт долей из окончательных числителей: {n_recomp} строк")
+
+    # --- пустые интервалы (ревью п.9): после баланса/согласования часть lo/hi сброшена ---
+    fcf = fcdf[fcdf.year.isin(FORECAST_YEARS)]
+    n_empty = int(fcf.lo.isna().sum())
+    empty_models = fcf[fcf.lo.isna()].forecast_model.value_counts(dropna=False).to_dict()
+    print(f"пустые интервалы в прогнозе: {n_empty} из {len(fcf)} строк")
+    for k, v in sorted(empty_models.items(), key=lambda x: str(x[0])):
+        print(f"  {k}: {v}")
 
     fcdf.to_csv(FORECAST, index=False, encoding="utf-8-sig")
     valdf.to_csv(VALIDATION, index=False, encoding="utf-8-sig")
@@ -1815,7 +1972,16 @@ def forecast_szz():
 
 
 def main() -> None:
-    """Прогноз: население (знаменатели) -> показатели ИО -> СЗЗ."""
+    """Прогноз: население (знаменатели) -> показатели ИО -> СЗЗ.
+
+    `python forecast.py population` — только прогноз населения. Он нужен ДО расчёта
+    факта (знаменатели 2024 берутся из прогнозной возрастной структуры), поэтому в
+    конвейере вызывается отдельным этапом 0 (ревью п.11).
+    """
+    import sys
+    if len(sys.argv) > 1 and sys.argv[1] == "population":
+        forecast_population()
+        return
     forecast_population()
     forecast_indicators()
     forecast_szz()

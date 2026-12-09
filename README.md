@@ -207,8 +207,9 @@
 `population_avg_forecast_2030.csv`, `szz_population_forecast_2030.csv`.
 
 Карта субъектов РФ строится через встроенный геокодер Tableau по колонке `region_en`
-(роль State/Province); `regions_polygons.csv`/`.geojson` дашбордом не используются и
-перемещены в `_archive/`.
+(роль State/Province). Кастомные полигоны (`data/raw/regions_polygons/polygons_clean.csv`,
+копируются парсером СЗЗ в `marts/regions_polygons.csv`) дашбордом не используются;
+дубликаты `polygons.csv`/`Regions_polygons.csv` перенесены в `_archive/`.
 
 Колонка `origin` = `факт`/`прогноз`; `forecast_model` — метод прогноза; `value_type` = `абс. число`/`отн. ед.`; семантические атрибуты — в конце (раздел 7).
 
@@ -217,9 +218,9 @@
 ```
 .
 ├── calculations/                 # расчётный пайплайн (факт → прогноз → витрины)
-│   ├── main.py                   # единая точка входа (режимы full/fact/forecast/…)
+│   ├── main.py                   # единая точка входа (режимы view/full/fact/forecast/…)
 │   ├── config.py                 # пути и константы
-│   ├── common.py                 # общие утилиты (разбор формул, safe_eval)
+│   ├── cells.py                  # единое чтение ячеек форм 10/36/30 (resolver)
 │   ├── build_all_tables.py       # 1. факт-таблица 153 показателей
 │   ├── analyze_time_series.py    # 2. заполнение пропусков из эталона
 │   ├── add_component_details.py  # 3. source/formula/компоненты + ручные правки
@@ -228,6 +229,7 @@
 │   ├── semantic.py               # 6. семантическая разметка (12 атрибутов)
 │   ├── benchmark.py              # 7. бенчмарк «ИО vs СФО vs РФ»
 │   ├── chronicity.py             # 8. доля впервые выявленных (первичная/общая)
+│   ├── verify_review.py          #    автопроверки (make verify)
 │   ├── check_scales.py           #    сверка масштабов
 │   ├── find_outliers.py          #    поиск выбросов по IQR
 │   └── recalc_from_row_values.py #    пересчёт из row_values
@@ -235,10 +237,10 @@
 │   ├── parser_10_36/             # парсер форм 10/36 (parser.py, requirements.txt)
 │   └── parser_szz/               # парсер сборников СЗЗ (parser.py)
 ├── data/
-│   ├── raw/                      # неизменяемые источники (ПРИВАТНЫЕ, не в git)
+│   ├── raw/                      # неизменяемые источники (формы, население, справочники)
 │   ├── processed/                # выход парсеров (длинный формат)
 │   ├── prepared/                 # промежуточные/служебные данные
-│   └── marts/                    # витрины для дашборда (публикуются)
+│   └── marts/                    # витрины для дашборда
 ├── requirements.txt
 ├── .gitignore
 └── README.md

@@ -48,6 +48,9 @@ data/raw + data/processed ──► build_all_tables ──► факт-табл
 | 7 | `benchmark.py` | бенчмарк ИО vs СФО vs РФ | `marts/psychiatry_regions.csv`, `prepared/szz_population_forecast_2030.csv` | `data/marts/benchmark_mart.csv` |
 | 8 | `chronicity.py` | доля впервые выявленных (первичная/общая) + длительность ДН | `marts/psychiatry_russia.csv`, `marts/indicators.csv` | те же витрины (перезапись) |
 
+Служебные: `cells.py` (единое чтение ячеек форм 10/36/30 — импортируется
+`build_all_tables.py` и `add_component_details.py`), `verify_review.py` (автопроверки,
+`make verify`).
 Вспомогательные: `recalc_from_row_values.py` (пересчёт из ручных сырых значений),
 `check_scales.py` (сверка масштабов с формулировками), `find_outliers.py` (поиск выбросов по IQR).
 

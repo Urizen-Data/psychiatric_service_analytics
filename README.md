@@ -201,10 +201,19 @@
 
 `data/marts/` содержит **только четыре витрины, которые читает Tableau** (подтверждено по `.twb`): `indicators.csv`, `psychiatry_russia.csv`, `psychiatry_regions.csv`, `benchmark_mart.csv`.
 
-Промежуточные артефакты конвейера лежат в `data/prepared/`:
-`indicators_2013_2024.csv`, `indicators_forecast_2030.csv`, `psychiatry_russia_forecast_2030.csv`,
-`psychiatry_regions_forecast_2030.csv`, `population_forecast_2030.csv`,
-`population_avg_forecast_2030.csv`, `szz_population_forecast_2030.csv`.
+Промежуточные артефакты конвейера лежат в `data/prepared/`. Ключевые выходы:
+
+| Файл (`data/prepared/`) | Содержание |
+|---|---|
+| `indicators_2013_2024.csv` | факт 153 показателей (source/formula/компоненты) |
+| `indicators_forecast_2030.csv` | прогноз 153 показателей + `lo/hi` |
+| `population_forecast_2030.csv` | население «на начало года» 2025–2031 (24 ячейки) |
+| `population_avg_forecast_2030.csv` | среднегодовая 2025–2030 (знаменатели) |
+| `indicator_reference.csv` | справочник показателей (den_type, pop_group, scale) |
+| `indicator_semantic_map.csv` | семантическая разметка (источник истины) |
+| `psychiatry_russia_forecast_2030.csv`, `psychiatry_regions_forecast_2030.csv` | прогноз СЗЗ (РФ/регионы) |
+| `szz_population_forecast_2030.csv` | население СЗЗ (для бенчмарка) |
+| `*_validation.csv`, `indicators_forecast_interval_coverage.csv` | диагностика: MAE/RMSE, покрытие 95% интервалов |
 
 Карта субъектов РФ строится через встроенный геокодер Tableau по колонке `region_en`
 (роль State/Province). Кастомные полигоны (`data/raw/regions_polygons/polygons_clean.csv`,
@@ -397,20 +406,43 @@ python parser.py
 
 ## 8. Расчётный пайплайн (`calculations/`)
 
-Единая точка входа `main.py` с режимами `full`/`fact`/`forecast`/`marts`/`semantic`/`row_values`/`list`. Восемь этапов (порядок обязателен):
+Единая точка входа `main.py` с режимами `view`/`full`/`fact`/`forecast`/`marts`/`semantic`/`row_values`/`list`. Этапы идут строго по порядку:
 
-| # | Скрипт | Что делает |
-|---|---|---|
-| 1 | `build_all_tables.py` | факт-таблица 153 показателей 2013–2024 (из формул + эталона + форм + населения) |
-| 2 | `analyze_time_series.py` | заполнение пропусков (NaN) значениями эталона, флаг `from_etalon` |
-| 3 | `add_component_details.py` | source/formula/компоненты + ручные правки → fact CSV |
-| 4 | `forecast.py` | прогноз: население (знаменатели) + показатели ИО + СЗЗ (РФ/регионы) |
-| 5 | `merge_marts.py` | слияние факт+прогноз → витрины (колонка `origin`) |
-| 6 | `semantic.py` | семантическая разметка (12 атрибутов) + округление |
-| 7 | `benchmark.py` | бенчмарк ИО vs СФО vs РФ → `benchmark_mart.csv` |
-| 8 | `chronicity.py` | доля впервые выявленных (первичная/общая) → витрины России и ИО |
+```
+data/raw + data/processed
+   │
+   ├─ [0] forecast.py population  ──► population_forecast_2030.csv, population_avg_forecast_2030.csv (знаменатели)
+   ├─ [1] build_all_tables        ──► indicators_fact_2013_2024.xlsx (факт 153 показателей, 2013–2024)
+   ├─ [2] analyze_time_series     ──► заполнение пропусков из эталона (флаг from_etalon)
+   ├─ [3] add_component_details   ──► source/formula/компоненты + ручные правки → indicators_2013_2024.csv
+   ├─ [4] forecast.py             ──► показатели ИО + СЗЗ (РФ/регионы) → data/prepared (прогнозы)
+   ├─ [5] merge_marts             ──► 4 витрины (data/marts)
+   ├─ [6] semantic                ──► семантическая разметка (12 атрибутов) + округление
+   ├─ [7] benchmark               ──► benchmark_mart.csv
+   └─ [8] chronicity              ──► доля ПЗ + длительность ДН (перезапись витрин)
 
-Вспомогательные: `recalc_from_row_values.py` (пересчёт из ручных сырых значений), `check_scales.py` (сверка масштабов), `find_outliers.py` (поиск аномальных выбросов по IQR, read-only — ничего не пересчитывает).
+[9] verify_review (make verify) — 8 автопроверок после изменений
+```
+
+| # | Скрипт | Берёт | Отдаёт |
+|---|---|---|---|
+| 0 | `forecast.py population` | `prepared/population_2013_2025.csv`, `raw/population` | `prepared/population_forecast_2030.csv`, `population_avg_forecast_2030.csv` |
+| 1 | `build_all_tables.py` | raw/etalon, `reference/formulas.json`, processed/forms, prepared/population | `prepared/indicators_fact_2013_2024.xlsx` |
+| 2 | `analyze_time_series.py` | факт-таблица, raw/etalon | факт-таблица (перезапись) |
+| 3 | `add_component_details.py` | факт-таблица, `reference/formulas.json`, `reference/manual_corrections.json`, processed | `indicators_2013_2024.csv` |
+| 4 | `forecast.py` | reference, факт-таблица, prepared/population, processed | `data/prepared/` (прогнозы, справочник, валидация) |
+| 5 | `merge_marts.py` | факт-таблица, prepared/*_forecast_2030.csv | `data/marts/` (перезапись) |
+| 6 | `semantic.py` | `data/marts/` (3 витрины) | `data/marts/` (перезапись), `indicator_semantic_map.csv` |
+| 7 | `benchmark.py` | `psychiatry_regions.csv`, `szz_population_forecast_2030.csv` | `benchmark_mart.csv` |
+| 8 | `chronicity.py` | `psychiatry_russia.csv`, `indicators.csv` | те же витрины (перезапись) |
+
+Служебные: `cells.py` (единое чтение ячеек форм 10/36/30 — импортируется `build_all_tables.py` и `add_component_details.py`), `verify_review.py` (автопроверки, `make verify`).
+Вспомогательные: `recalc_from_row_values.py` (пересчёт из row_values), `check_scales.py` (сверка масштабов), `find_outliers.py` (поиск выбросов по IQR, read-only).
+
+### Ручные правки и контроль выбросов
+
+- **Ручные правки** — `data/raw/reference/manual_corrections.json`: точечные исправления `(id, year) → numerator/denominator` из аудита. Применяются на этапе 3 (`add_component_details.py`), изменённые строки помечаются `flag = manual`, показатель пересчитывается.
+- **Контроль выбросов (IQR)** — `find_outliers.py` (вспомогательный, read-only): ищет аномальные значения по межквартильному размаху, пишет `data/prepared/outliers_iqr.csv` (`id, name, year, value, границы IQR`). Ничего не пересчитывает.
 
 Правила округления в витринах (`ROUND_DECIMALS` в `semantic.py`): «абс. число» — целые; «%», «на 100 тыс.», «дни» — 1 знак; «на 10 тыс.», «на 100», «коэффициент» — 2 знака; «на 1000» — 3 знака.
 

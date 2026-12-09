@@ -7,29 +7,38 @@
 ## 1. Общая схема
 
 ```
-data/raw + data/processed ──► build_all_tables ──► факт-таблица (data/prepared)
-                                       │
-                                       ▼
-                              analyze_time_series (заполнение пропусков из эталона)
-                                       │
-                                       ▼
-                             add_component_details (source/formula + компоненты)
-                                       │
-                                       ▼
-   forecast.py ──► население → показатели ИО → СЗЗ (РФ/регионы) ──► data/prepared (прогнозы)
-                                       │
-                                       ▼
-                              merge_marts ──► 4 витрины (data/marts)
-                                       │
-                                       ▼
-                             semantic ──► разметка (12 атрибутов) + округление
-                                       │
-                                       ▼
-                          benchmark, chronicity ──► бенчмарк, доля ПЗ
+data/raw: формы 10/36/30, сборники СЗЗ, население, эталон, справочники (formulas, manual_corrections, szz_id_map)
+data/processed: psychiatry_all_long.csv, form_30_long/  (выход парсеров)
+
+  [0] forecast.py population  ──► population_forecast_2030.csv, population_avg_forecast_2030.csv (знаменатели)
+                 │
+                 ▼
+  [1] build_all_tables        ──► indicators_fact_2013_2024.xlsx (факт 153 показателей, 2013–2024)
+                 │
+                 ▼
+  [2] analyze_time_series     ──► заполнение пропусков из эталона (флаг from_etalon)
+                 │
+                 ▼
+  [3] add_component_details   ──► source/formula/компоненты + ручные правки → indicators_2013_2024.csv
+                 │
+                 ▼
+  [4] forecast.py             ──► показатели ИО → СЗЗ (РФ/регионы) → data/prepared (прогнозы)
+                 │
+                 ▼
+  [5] merge_marts             ──► 4 витрины (data/marts)
+                 │
+                 ▼
+  [6] semantic                ──► семантическая разметка (12 атрибутов) + округление
+                 │
+                 ▼
+  [7] benchmark               ──► benchmark_mart.csv
+  [8] chronicity              ──► доля ПЗ + длительность ДН (перезапись витрин)
+
+  [9] verify_review (make verify) — 8 автопроверок после изменений
 ```
 
-Порядок обязателен: внутри `forecast.py` сначала прогноз населения (знаменатели),
-затем показатели ИО, затем СЗЗ; знаменатели-население берутся из единого прогноза.
+Знаменатели-население считаются один раз (этап 0) и используются дальше:
+`build_all_tables` берёт возрастную структуру 2024 из прогноза, `forecast.py` — среднегодовую.
 
 ## 2. Скрипты (запускать по порядку из `calculations/`)
 
@@ -39,10 +48,11 @@ data/raw + data/processed ──► build_all_tables ──► факт-табл
 
 | # | Скрипт | Что делает | Вход | Выход |
 |---|---|---|---|---|
+| 0 | `forecast.py population` | прогноз населения (знаменатели) — до факта | `prepared/population_2013_2025.csv`, `raw/population` | `prepared/population_forecast_2030.csv`, `population_avg_forecast_2030.csv` |
 | 1 | `build_all_tables.py` | вычисляет 153 показателя 2013–2024 из формул | raw/etalon, reference/formulas.json, processed/forms, prepared/population | `data/prepared/indicators_fact_2013_2024.xlsx` |
 | 2 | `analyze_time_series.py` | заполняет пропуски (NaN) значениями эталона, флаг `from_etalon` | факт-таблица, raw/etalon | факт-таблица (перезапись) |
 | 3 | `add_component_details.py` | добавляет колонки `source`, `formula`, `name_N/source_N/value_N` + ручные правки | факт-таблица, reference/formulas.json, reference/manual_corrections.json, processed | факт-таблица (xlsx + `indicators_2013_2024.csv`) |
-| 4 | `forecast.py` | прогноз: население 2025–2031 + 153 показателя ИО + СЗЗ (РФ/регионы) | reference, факт-таблица, prepared/population, processed | `data/prepared/` (прогнозы, справочник, валидация) |
+| 4 | `forecast.py` | прогноз показателей ИО + СЗЗ (РФ/регионы); население уже посчитано на этапе 0 | reference, факт-таблица, prepared/population, processed | `data/prepared/` (прогнозы, справочник, валидация) |
 | 5 | `merge_marts.py` | слияние факт+прогноз → витрины | факт-таблица, prepared/*_forecast_2030.csv | `data/marts/` (перезапись) |
 | 6 | `semantic.py` | семантическая разметка (12 атрибутов) + округление | `data/marts/` (3 витрины) | `data/marts/` (перезапись), `prepared/indicator_semantic_map.csv` |
 | 7 | `benchmark.py` | бенчмарк ИО vs СФО vs РФ | `marts/psychiatry_regions.csv`, `prepared/szz_population_forecast_2030.csv` | `data/marts/benchmark_mart.csv` |
@@ -53,6 +63,16 @@ data/raw + data/processed ──► build_all_tables ──► факт-табл
 `make verify`).
 Вспомогательные: `recalc_from_row_values.py` (пересчёт из ручных сырых значений),
 `check_scales.py` (сверка масштабов с формулировками), `find_outliers.py` (поиск выбросов по IQR).
+
+### Ручные правки и контроль выбросов
+
+- **Ручные правки** — `data/raw/reference/manual_corrections.json`: точечные исправления
+  `(id, year) → numerator/denominator` из аудита. Применяются на этапе 3
+  (`add_component_details.py`), изменённые строки помечаются `flag = manual`, показатель
+  пересчитывается.
+- **Контроль выбросов (IQR)** — `find_outliers.py` (вспомогательный, read-only): ищет
+  аномальные значения по межквартильному размаху, пишет `data/prepared/outliers_iqr.csv`
+  (`id, name, year, value, границы IQR`). Ничего не пересчитывает.
 
 ## 3. Данные о населении (основа знаменателей)
 
